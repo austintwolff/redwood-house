@@ -30,7 +30,7 @@ def mudroom():
 BLOCKS = [(-5.02,-4.38,2.40,3.04,3.2),(-4.99,-4.73,1.40,1.66,3.2),(-6.16,-5.80,1.60,1.96,3.2)]      # beds and baskets nobody should walk through
 def pets():                                              # Queso and Nemo live mostly on the main floor
     dogbed(-4.70,2.72,z2,math.degrees(-2.75)-90); dogbowls(-3.72,1.60,z2,N_); toys(-4.86,1.53,z2); loose(-5.05,3.62,z2); curio("bowl",-3.72,1.60,z2+.12,"Queso's bowls","Water on the right. Hope on the left.","",1.3)
-    hostchair(-3.00,2.02,z2,E_,1); hostchair(.80,2.02,z2,W_,2); curio("wand",.92,2.02,z2+.80,"Dining chair, formerly nice","Reupholstered by Nemo.","wild",1.5); perch(-3.12,.31,z2); curio("post",-3.42,2.95,z2+.45,"Scratching post","Two years old. Factory new.","",1.3); scratchpost(-3.42,2.95,z2)
+    hostchair(-3.00,2.02,z2,E_,1); hostchair(.80,2.02,z2,W_,2); [curio("wand",x,2.02,z2+.80,"Dining chair, formerly nice","Reupholstered by Nemo.","wild",1.5) for x in (-3.12,.92)]; perch(-3.12,.31,z2); curio("post",-3.42,2.95,z2+.45,"Scratching post","Two years old. Factory new.","",1.3); scratchpost(-3.42,2.95,z2)
     leash(6.55,-.34,1.74,W_); curio("lead",6.42,-.34,1.35,"Queso's lead","","lead",1.4)
 # ------------------------------------------------------------------ basement
 def hobby():
