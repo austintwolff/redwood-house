@@ -572,12 +572,6 @@ def slats(x,y,z,ang,w,h):                                # upright redwood batte
     for i in range(n): u = -w/2+w*(i+.5)/n; p.box(u-.021,u+.021,.008,.040,0,h,TEAK)
     p.done(0)
 
-print("building plants...")
-random.seed(11)
-ROCKS = [rock(i) for i in range(7)]; FERNS = [fern() for _ in range(4)]; GRASS = [grass(GOLD,"golden grass") for _ in range(4)]; REEDS = [grass(REED,"reeds",85,1.2,.42,.007,.45) for _ in range(3)]; SHRUB = [shrub(SAGE,"sage",1700,.055),shrub(MANZ,"manzanita"),shrub(MANZ,"manzanita",1800,.07)]; POP = poppies()
-MAP = [leafy(MAPLE,"japanese maple",3.1,1.55,9000,.085,.34) for _ in range(3)]; OAKS = [leafy(OAK,"coast oak",4.7,2.5,15000,.10,.55) for _ in range(2)]; KINDS = [redwood(q) for q in (24,29,34,40,46)]
-print("plants ready", sum(len(m.polygons) for m in KINDS), "redwood faces")
-
 def jacket(x,y,z,ang,c):                                 # hanging coat: body, collar and two sleeves; z = hook height
     p = Part("jacket",x,y,z,ang); p.plate(curve([(-.10,-.05),(.10,-.05),(.21,-.12),(.235,-.45),(.25,-.80),(0,-.83),(-.25,-.80),(-.235,-.45),(-.21,-.12)],True,4),.03,.13,c)
     for sg in (-1,1): p.tube((sg*.18,.08,-.12),(sg*.285,.09,-.42),.062,c,.055,12); p.tube((sg*.285,.09,-.40),(sg*.30,.11,-.72),.055,c,.043,12)
@@ -603,7 +597,6 @@ def fig(h=2.0):                                          # fiddle-leaf fig for i
     for q in stems:
         for i in range(17): t_ = .38+.62*i/16; c = Vector(q[1]).lerp(Vector(q[2]),max(0,(t_-.38)/.62)); a = i*2.4+rnd(-.3,.3); blade_leaf(v,f,c,(math.cos(a),math.sin(a),rnd(.1,.7)),rnd(.20,.32),rnd(.065,.095))
     return proto("fig",v,f,[BARK,FIGM],[0]*nb+[1]*(len(f)-nb))
-random.seed(23); SORREL = [sorrel() for _ in range(4)]; FIG_ = [fig(q) for q in (2.0,2.3)]
 def cascade(a, b, y, z0, z1, m=None, layers=3):          # falling water: thin ragged curtains that belly out as they drop
     m = m or SHEET; n = max(3,int((b-a)/.07)); k = 14; p = Part("cascade",0,0)
     for l in range(layers):

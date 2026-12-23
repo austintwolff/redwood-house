@@ -1,28 +1,29 @@
 """Turns the house into data for the browser walkthrough: works out the light on every surface once, then saves shapes, pictures and a map of where you can walk.
-Run: HOUSE_WEB=1 blender -b --factory-startup --python-exit-code 1 -P web.py -- OUTFOLDER light|night|tiles|shapes [quick|phone|patch]      (three independent parts; light and tiles use the graphics chip; patch = redo only the pictures' light)"""
+Run: HOUSE_WEB=1 blender -b --factory-startup --python-exit-code 1 -P web.py -- OUTFOLDER light|night|tiles|shapes [quick|phone|patch]      (independent parts; walk, glow0, glow1 and glow2 work out the map and the light on the plants side by side, and shapes picks up what they saved; light and tiles use the graphics chip; patch = redo only the pictures' light)"""
 import bpy, sys, os, math, random, time, json, gzip, numpy as np
-from mathutils import Vector; from mathutils.bvhtree import BVHTree
-HERE = os.path.dirname(os.path.abspath(__file__)); args = sys.argv[sys.argv.index("--")+1:]; DST = os.path.abspath(args[0]); PHONE = "phone" in args; QUICK = "quick" in args or PHONE; PART = args[1]; PATCH = "patch" in args; NIGHT = PART == "night"; LIT = PART in ("light","night"); assert LIT or PART in ("tiles","shapes"); os.makedirs(DST, exist_ok=True); os.environ["HOUSE_WEB"] = "1"; T0 = time.time()
+from mathutils import Vector, Matrix; from mathutils.bvhtree import BVHTree
+HERE = os.path.dirname(os.path.abspath(__file__)); args = sys.argv[sys.argv.index("--")+1:]; DST = os.path.abspath(args[0]); PHONE = "phone" in args; QUICK = "quick" in args or PHONE; PART = args[1]; PATCH = "patch" in args; NIGHT = PART == "night"; LIT = PART in ("light","night"); HELP = PART in ("walk","glow0","glow1","glow2"); assert LIT or HELP or PART in ("tiles","shapes"); os.makedirs(DST, exist_ok=True); os.environ["HOUSE_WEB"] = "1"; T0 = time.time()
 say = lambda *a: print("OK", round(time.time()-T0), "s", *a, flush=True)
 src = open(os.path.join(HERE,"house.py")).read().split("# ================= cameras")[0]; __file__ = os.path.join(HERE,"house.py"); exec(compile(src,"house.py","exec")); say("house built")
 E = lambda a,dt: np.asarray(a,dtype=dt)
 # ---------------- sort everything: plants (shared shapes), see-through or glowing pieces, and solid surfaces
 KIND = {GLASS:"glass",POOL:"pool",LAKE:"lake",TUBW:"tub",STREAMW:"stream",FALL:"fall",SHEET:"fall",FIRE:"fire",BULB:"bulb",MIRROR:"mirror",EMBER:"ember",GASF:"gas"}
-PLANTS = ("redwood","fern","sage","manzanita","golden","boulder","coast","japanese","poppies","reeds","sorrel","fig")
+KIND.update({m:"neon" for m in GLOWS}); PLANTS = ("tree ","plant ","fig","boulder"); TRAINS = {f"train{k}":(5.6+.35*k,1.6,(TRAIN[0]["z"] if TRAIN else 0)) for k in range(4)}      # the train is made at the origin, so it is lit in the middle of the room
 objs = [o for o in sc.collection.all_objects if o.type == 'MESH']; plants = [o for o in objs if o.name.startswith(PLANTS)]; solid = [o for o in objs if o not in set(plants) and o is not hill]
 V,F3,mats,midx = [],[],[],{}; nv = 0; faces = []                        # faces: (vertex ids, material, smooth, area, normal)
 for o in solid:
     me = o.data; b = bmesh.new(); b.from_mesh(me)
     b.normal_update(); lone = [(f,f.normal.copy()) for f in b.faces if all(len(e.link_faces) == 1 for e in f.edges)]
     if len(b.faces) > 1: bmesh.ops.recalc_face_normals(b, faces=b.faces); b.normal_update(); [f.normal_flip() for f,n0 in lone if f.normal.dot(n0) < 0]     # a loose flat disc has no inside, so trust the way it was drawn
-    b.faces.ensure_lookup_table(); M = o.matrix_world
+    b.faces.ensure_lookup_table(); M = o.matrix_world; art_ = b.loops.layers.uv.get("art")
+    if MOVES.get(o.name) in TRAINS: M = Matrix.Translation(TRAINS[MOVES[o.name]])
     if len(b.faces) == 1 and b.faces[0].normal.z < -.5: b.faces[0].normal_flip()
     V += [tuple(M@v.co) for v in b.verts]; b.verts.index_update(); ms = me.materials
     for f in b.faces:
         m = ms[min(f.material_index,len(ms)-1)] or PLASTER
         if m not in midx: midx[m] = len(mats); mats.append(m)
         ar = f.calc_area()
-        if ar > 1e-8: faces.append(([v.index+nv for v in f.verts], midx[m], f.smooth, ar, tuple(f.normal), o.name))
+        if ar > 1e-8: faces.append(([v.index+nv for v in f.verts], midx[m], f.smooth, ar, tuple(f.normal), o.name, [tuple(l[art_].uv) for l in f.loops] if art_ and m in (DECAL,DECALG) else None))
     nv += len(b.verts); b.free()
 V = E(V,np.float64); say("faces",len(faces),"materials",len(mats))
 spec = [f for f in faces if mats[f[1]] in KIND]; stat = [f for f in faces if mats[f[1]] not in KIND]
@@ -130,7 +131,7 @@ if PATCH:
 for o,S,k,ids in bakes:
     a = bake(o,S,((96 if NIGHT else 160) if PHONE else 24 if QUICK else 112 if NIGHT else 208)*(1 if (QUICK and not PHONE) or sheets[k][0] == "L" else 3),f"b{k}"); say("sheet",k,"mean",float(a[a>=0].mean()),"empty",float((a[:,:,0]<0).mean())); a = fill(a); a = clean(a,ids) if sheets[k][0] == 'L' else a; smooth_corners(a,ids); say('cleaned'); nm_ = "night" if NIGHT else "light"; save(ENC(a),f"{nm_}-{k}.png" if sheets[k][0]=="S" else f"{nm_}-{k}.jpg",84 if NIGHT else 93,fmt='PNG' if sheets[k][0]=="S" else 'JPEG')
 # ---------------- colour tiles for each patterned material, seen flat (H) and upright (V)
-TILE = {STONE:4,PAVE:4,WOOD:4,DECK:4,FLOOR:4,SOFFIT:4,GROUND:14,DRIVE:6,GRAVEL:2}; tiles = {}; patterned = [m for m in mats+[GROUND,BOULDER,BARK] if m in shaderless+[GROUND,BOULDER,BARK] and m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].is_linked and m not in CANVASES]
+TILE = {STONE:4,PAVE:4,WOOD:4,DECK:4,FLOOR:4,SOFFIT:4,GROUND:14,DRIVE:6,GRAVEL:2,BRICKM:2.15,BRICKV:2.15}; tiles = {}; patterned = [m for m in mats+[GROUND,BOULDER,BARK] if m in shaderless+[GROUND,BOULDER,BARK] and m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].is_linked and m not in CANVASES and m not in (DECAL,DECALG)]
 if PART == "tiles": [bpy.data.objects.remove(o) for o in list(sc.collection.all_objects)]
 sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False; sc.render.bake.use_pass_color = True
 for m in dict.fromkeys(patterned):
@@ -139,9 +140,9 @@ for m in dict.fromkeys(patterned):
     for s,q in (("H",[(0,0,0),(T,0,0),(T,T,0),(0,T,0)]),("V",[(0,0,0),(T,0,0),(T,0,T),(0,0,T)])):
         o = mesh("tile",q,[(0,1,2,3)],m); o.data.attributes.new("grain",'FLOAT_VECTOR','FACE').data.foreach_set("vector",[1,0,0]); uv = o.data.uv_layers.new(name="light"); uv.data.foreach_set("uv",[0,0,1,0,1,1,0,1]); a = np.maximum(bake(o,R_,6,"t"),0); save(np.where(a<=.0031308,a*12.92,1.055*np.maximum(a,1e-9)**(1/2.4)-.055),f"{key}{s}.jpg",86); bpy.data.objects.remove(o)
 say("colour tiles",len(tiles))
-if PART != "shapes": sys.exit(0)
+if PART != "shapes" and not HELP: sys.exit(0)
 # ---------------- write the shapes
-blob = bytearray(); meta = {"meshes":[],"plants":[],"tiles":{k:T for k,T in tiles.values()},"sheets":[t for t,_ in sheets],"pics":list(CANVASES.values()),"fires":FIRES_AT}
+blob = bytearray(); meta = {"meshes":[],"plants":[],"tiles":{k:T for k,T in tiles.values()},"sheets":[t for t,_ in sheets],"pics":list(CANVASES.values()),"fires":FIRES_AT,"only":{}}
 def put_(a): 
     while len(blob)%4: blob.append(0)
     at_ = len(blob); blob.extend(a.tobytes()); return [at_,int(a.size)]
@@ -155,85 +156,105 @@ for f in stat:
     if f[2] and len(f[0]) == 3:
         for v in f[0]: POLE[v] = POLE.get(v,0)+1
 def emit(name, fs, light=None, **extra):
-    pos,nor,col,luv,idx = [],[],[],[],[]; b = 0
+    pos,nor,col,luv,idx,art = [],[],[],[],[],[]; b = 0
     for f,l in fs:
         q = V[f[0]]; k = len(q); pos.append(q); nn = VN[f[0]] if f[2] else np.tile(f[4],(k,1)); nor.append(nn); m = mats[f[1]]; c = m.diffuse_color[:3] if m not in tiles else (1,1,1); col.append(E([[1-u for u in murk(wz-z_)] for z_ in q[:,2]],float) if m is BED else np.tile(c,(k,1)))
         if l is not None:
             g_,s_ = fr[l][0],E(sizes[l],float); _,x,y = place[l]; S = sheets[place[l][0]][1]; g_ = g_*(s_-1)+.5; tip = [j for j in range(k) if k == 3 and f[2] and POLE[f[0][j]] > 7]
             if len(tip) == 1: g_[tip[0]] = np.delete(g_,tip[0],0).mean(0)        # so it borrows the light from the ring around it
             luv.append((g_+(x,y))/S)
+        if extra.get("art"): art.append(E(f[6],float))
         fn = E(f[4],float)
         for t in tri(f):
             a_,b_,c_ = q[list(t)]; t = t if np.dot(np.cross(b_-a_,c_-a_),fn) > 0 else t[::-1]; idx += [b+t[0],b+t[1],b+t[2]]
         b += k
     pos = np.concatenate(pos).astype(np.float32); d_ = dict(name=name,pos=put_(pos),nor=put_((np.concatenate(nor)*127).round().astype(np.int8)),col=put_((np.sqrt(np.clip(np.concatenate(col),0,1))*255).round().astype(np.uint8)),idx=put_(E(idx,np.uint32)),**extra)
     if luv: d_["luv"] = put_((np.concatenate(luv)*65535).round().astype(np.uint16))
+    if art: d_["auv"] = put_((np.clip(np.concatenate(art),0,1)*65535).round().astype(np.uint16))
     meta["meshes"].append(d_)
 groups = {}
-GLOSS = {**{m:8 for m in CANVASES},GILT:.8,GILTD:.8,BSTEEL:.8,COPPER:.8,GREENG:.7,OILG:.7,ENAMEL:.4,plainc:.5,clay2:.3,OCHREG:.5,LEATHER:.25,SHADE:9,FLOOR:.4,QUARTZ:.7,PAVE:.12,SCREEN:1,BLACK:.5,STEEL:.8,BRASS:.8,CAR:1,CAR2:1,WALNUT:.25,WHITE:.6,VINYL:.8,OAKW:.25,TEAK:.2,ROOF:.3,DECK:.1}
+GLOSS = {**{m:8 for m in CANVASES},GILT:.8,GILTD:.8,BSTEEL:.8,COPPER:.8,GREENG:.7,OILG:.7,ENAMEL:.4,plainc:.5,clay2:.3,OCHREG:.5,LEATHER:.25,SHADE:9,FLOOR:.4,QUARTZ:.7,PAVE:.12,SCREEN:1,BLACK:.5,STEEL:.8,BRASS:.8,CAR:1,CAR2:1,WALNUT:.25,WHITE:.6,VINYL:.8,OAKW:.25,TEAK:.2,ROOF:.3,DECK:.1,CHROME:.8,BAKE:.7,IVORY:.3,CGLASS:.8,CARG:1,CARS_:1,SEAFOAM:.6,TOMATO:.6,BUTTER:.6,ROBIN:.6,MAHOG:.5,SPRUCE:.4,MAPLEW:.3,ROSEW:.4,REDL:.6,LENS:.6,BARK:7,SOUP:.5}
+SOLIDWOOD = tuple(SOLIDWOOD)+tuple(m for m in (MAHOG,SPRUCE,MAPLEW,ROSEW) if m in tiles); meta["only"] = {tiles[m][0]:v for m,v in ((BRICKM,"V"),(BRICKV,"H"),(BARK,"V")) if m in tiles}; ART = {DECAL:1,DECALG:2}
 def upright(f):                                      # does the grain run across the picture's own direction?
     q = V[f[0]]; e = np.roll(q,-1,0)-q; d_ = np.abs(e[np.argmax((e**2).sum(1))]); return bool(d_[1] > d_[0] if abs(f[4][2]) > .6 else d_[2] > max(d_[0],d_[1]))
-for i,f in enumerate(stat): m = mats[f[1]]; groups.setdefault((tiles[m][0] if m in tiles else "", place[i][0], GLOSS.get(m,0), m in SOLIDWOOD and upright(f), list(CANVASES).index(m) if m in CANVASES else -1, not f[2]),[]).append((f,i))
-for (t_,sh,gl,up_,pc_,fl_),fs in groups.items(): emit("solid",fs,tile=t_,sheet=sh,gloss=gl,turn=up_,pic=pc_,flat=fl_)
+for i,f in enumerate([] if HELP else stat): m = mats[f[1]]; groups.setdefault((tiles[m][0] if m in tiles else "", place[i][0], GLOSS.get(m,0), m in SOLIDWOOD and upright(f), list(CANVASES).index(m) if m in CANVASES else -1, not f[2], ART.get(m,0), MOVES.get(f[5],"")),[]).append((f,i))
+for (t_,sh,gl,up_,pc_,fl_,ar_,mv_),fs in groups.items(): emit("solid",fs,tile=t_,sheet=sh,gloss=gl,turn=up_ or gl == 7,pic=pc_,flat=fl_,art=ar_,move=mv_)
 sg = {}
-for f in spec: sg.setdefault(KIND[mats[f[1]]],[]).append((f,None))
-for k,fs in sg.items():
-    if k != "fire": emit(k,fs)                       # the page draws its own flames
-meta["hill"] = dict(x0=X0,x1=X1,y0=Y0,y1=Y1,nx=nx,ny=ny,h=put_(HV[:,2].astype(np.float32)),tile=tiles[GROUND][0]); say("shapes",len(blob)//1000000,"MB",len(meta["meshes"]),"groups")
+for f in ([] if HELP else spec): sg.setdefault((KIND[mats[f[1]]],MOVES.get(f[5],"")),[]).append((f,None))
+for (k,mv_),fs in sg.items():
+    if k != "fire": emit(k,fs,move=mv_)                       # the page draws its own flames
+meta["hill"] = dict(x0=X0,x1=X1,y0=Y0,y1=Y1,nx=nx,ny=ny,h=put_(HV[:,2].astype(np.float32)),tile=tiles[GROUND][0],zone=put_((np.clip(E(ZONES,np.float64),0,1)*255).round().astype(np.uint8))); meta.update(pivot={**{k:[round(q,4) for q in v] for k,v in PIVOT.items()},**{k:[*v,0] for k,v in TRAINS.items()}},clocks=CLOCKS,train=TRAIN,juke=JUKE,lava=LAVA,candles=CANDLES,bubble=BUBBLE,tank=TANK,curios=rooms.CURIOS); say("shapes",len(blob)//1000000,"MB",len(meta["meshes"]),"groups")
 # ---------------- plants: lighter versions plus where each one stands and how much light reaches it
 deps = bpy.context.evaluated_depsgraph_get(); SUN = Vector(DAY).normalized(); rr = random.Random(5); hero = {}
 for o in plants: hero.setdefault(o.data,[]).append(o)
+if PART in ("shapes","glow0","glow1","glow2") and not all(os.path.exists(os.path.join(DST,f"glow{k}.npy")) for k in range(3)):      # what casts shade: the house, the hill, and a light version of every tree
+    sv = V.tolist(); sf = [[f[0][i] for i in t] for f in faces if mats[f[1]] not in KIND for t in ([tuple(range(len(f[0])))] if len(f[0]) < 5 else tri(f))]; HOUSEB = BVHTree.FromPolygons(sv,sf); hb = len(sv); sv = sv+HV.tolist(); sf = sf+[[hb+i for i in p_.vertices] for p_ in hill.data.polygons]; tv2,tf2 = [],[]
+    for o in plants:
+        if not o.name.startswith("tree "): continue
+        d = WEBP[o.data]; q = d["lo"] or d; P_ = E(q["p"]+(d["tv"] if "tv" in d else []),float)*(o.scale.x,o.scale.x,o.scale.z); c_,s_ = math.cos(o.rotation_euler.z),math.sin(o.rotation_euler.z); k = len(tv2); n_ = len(q["p"]); tv2 += np.stack([P_[:,0]*c_-P_[:,1]*s_+o.location.x,P_[:,0]*s_+P_[:,1]*c_+o.location.y,P_[:,2]+o.location.z],1).tolist(); tf2 += [[k+i for i in g] for g in q["q"]]+[[k+n_+i for i in g] for g in d.get("tf",[])]
+    TREESB = BVHTree.FromPolygons(tv2,tf2); GROUNDB = BVHTree.FromPolygons(sv,sf); say("shade ready",len(sf),len(tf2))
 def lit(o):
-    top_ = {"r":9,"c":3,"j":2.2,"b":.7}.get(o.name[0],.45)*o.scale.x; s = a = 0
+    w_h = WEBP[o.data]["h"] if o.data in WEBP else .7; top_ = (w_h*(.40 if o.name.startswith("tree redwood") else .75))*o.scale.z; s = a = 0
     for k in range(6):
         q = Vector((o.location.x+rr.uniform(-.5,.5)*o.scale.x,o.location.y+rr.uniform(-.5,.5)*o.scale.x,o.location.z+top_*rr.uniform(.8,1.3)))
         for v,w_ in ((SUN,0),(Vector((rr.gauss(0,.6),rr.gauss(0,.6),1)).normalized(),1)):
-            hit,loc,_,_,ob,_ = sc.ray_cast(deps,q+v*.3,v); free = not hit or (ob.type == "MESH" and ob.data.materials and ob.data.materials[0] in KIND) or ob.name.startswith("shower glass") or (ob.name.startswith(PLANTS) and rr.random() < .45); a += w_*free/6; s += (1-w_)*free/6
+            free = GROUNDB.ray_cast(q+v*.3,v)[0] is None
+            if free:                                     # crowns are not solid: some light comes through every one
+                p_ = q+v*(3 if o.name.startswith("tree ") else .3); hits = 0
+                while hits < 3:
+                    h_ = TREESB.ray_cast(p_,v)
+                    if h_[0] is None: break
+                    hits += 1; p_ = h_[0]+v*.6
+                free = .62**hits
+            a += w_*free/6; s += (1-w_)*free/6
     b_ = 0; q = Vector((o.location.x,o.location.y,o.location.z+top_*.8))                # warm lamplight reaching this plant in the evening
     for lp_ in LAMP_AT:
         v = lp_[0]-q; d_ = v.length
-        if d_ < 9: hit,loc,_,_,ob,_ = sc.ray_cast(deps,q,v.normalized(),distance=max(.01,d_-.25)); b_ += lp_[1]*3.6/(12.566*max(.25,d_*d_))*(1 if not hit or ob.name.startswith(PLANTS) else .12)
-    if sc.ray_cast(deps,q+Vector((0,0,.4)),Vector((0,0,1)),distance=4)[0]: a = max(a,.34)      # indoors: light comes from all around
+        if d_ < 9: b_ += lp_[1]*3.6/(12.566*max(.25,d_*d_))*(1 if HOUSEB.ray_cast(q,v.normalized(),max(.01,d_-.25))[0] is None else .12)
+    if HOUSEB.ray_cast(q+Vector((0,0,.4)),Vector((0,0,1)),4)[0]: a = max(a,.34)      # indoors: light comes from all around
     return s+2*round(min(1.2,b_)*60),a
 LAMP_AT = [(o.location.copy(),o.data["day"]) for o in sc.collection.all_objects if o.type == "LIGHT" and "day" in o.data]
-for me,os_ in hero.items():
-    nm = me.name.split(".")[0]; vs = E([v.co[:] for v in me.vertices],np.float32); out = {}
-    bark = [p_ for p_ in me.polygons if me.materials[p_.material_index] is BARK]; leaf = [p_ for p_ in me.polygons if me.materials[p_.material_index] is not BARK]; h_ = float(vs[:,2].max())
-    if nm == "redwood":                              # trunk + one drooping spray card per branch
-        nb0 = 26*12; ring = 26; vs2 = vs[:13*ring][::1]; bt = [p_.vertices[:] for p_ in list(me.polygons)[:nb0]]; tq = [t for q in bt for t in ((q[0],q[1],q[2]),(q[0],q[2],q[3]))]; pts = [vs2]; br = vs[13*ring:]; cards = []
-        for i in range((len(bark)-nb0)//8): b_ = br[i*12:i*12+12]; cards.append((b_[0:4].mean(0),b_[4:8].mean(0),b_[8:12].mean(0)))
-        out = dict(trunk=put_(vs2.astype(np.float32)),tidx=put_(E(tq,np.uint32).ravel()),cards=put_(E(cards,np.float32)))
-    else:
-        if nm == "boulder":
-            b = bmesh.new(); bmesh.ops.create_icosphere(b,subdivisions=4 if PHONE else 5,radius=1); kd = BVHTree.FromPolygons(vs.tolist(),[p_.vertices[:] for p_ in me.polygons]); pp = []
-            for v in b.verts: hit = kd.ray_cast(v.co*6+Vector((0,0,.1)),-v.co); pp.append(tuple(hit[0]) if hit[0] else tuple(v.co*.7))
-            vs2,tr = E(pp,np.float32),[tuple(v.index for v in f.verts) for f in b.faces]; cl = np.tile((.16,.14,.115),(len(vs2),1)); b.free(); us,ci = np.arange(len(vs2)),None
+def cards_(d):                                       # corners packed small: position, facing, colour, place on the leaf sheet
+    p_,n_,c_,u_ = (E(d[k],np.float32) for k in "pncu"); q_ = E([q if len(q) == 4 else (*q,q[-1]) for q in d["q"]],np.uint32); R_ = float(np.abs(p_).max()); solid_ = u_[:,0] < -.5; uv = np.where(solid_[:,None],0,np.clip(u_,0,1)*.9); uv[:,0] = np.where(u_[:,0] < -2,.95,np.where(solid_,1,uv[:,0]))
+    return dict(R=R_,pos=put_((p_/R_*32767).round().astype(np.int16)),nor=put_((n_/np.maximum(np.linalg.norm(n_,axis=1,keepdims=True),1e-6)*127).round().astype(np.int8)),col=put_((np.sqrt(np.clip(c_,0,1))*255).round().astype(np.uint8)),uv=put_((uv*65535).round().astype(np.uint16)),idx=put_(q_[:,[0,1,2,0,2,3]].ravel()))
+def thin(d, step, grow):                             # the same tree for far away: fewer, bigger leaves and only the thicker branches
+    p_ = E(d["p"],float); out = dict(p=[],n=[],c=[],u=[],q=[]); n_ = 0
+    for q in d["q"]:
+        q = list(q); pts = p_[q]; bark_ = d["u"][q[0]][0] < -.5
+        if bark_:
+            if np.linalg.norm(pts[1]-pts[0]) < .035: continue
         else:
-            CARD = {"coast":(7,.21),"japanese":(4,.155),"sage":(3,.085),"manzanita":(3,.105)}.get(nm.split()[0]); step = CARD[0] if CARD else {"sorrel":3}.get(nm.split()[0],1); keep = bark+leaf[::step]; grow = step**.5; pp,tr,cl,uv_ = [],[],[],[]
-            for p_ in keep:
-                q = vs[list(p_.vertices)]; k0 = len(pp); m = me.materials[p_.material_index]
-                if CARD and m is not BARK:
-                    c0 = q.mean(0); d_ = q[2]-q[0]; d_ = d_/np.linalg.norm(d_); s_ = q[1]-q[3]; s_ = s_/np.linalg.norm(s_); r_ = CARD[1]*rr.uniform(.8,1.2); q = np.stack([c0-d_*r_-s_*r_,c0-d_*r_+s_*r_,c0+d_*r_+s_*r_,c0+d_*r_-s_*r_]); uv_ += [[0,0],[1,0],[1,1],[0,1]]
-                else:
-                    uv_ += [[-1,-1]]*len(q)
-                    if step > 1 and m is not BARK: c0 = q.mean(0); q = c0+(q-c0)*grow
-                pp += q.tolist(); tr += [(k0,k0+i,k0+i+1) for i in range(1,len(q)-1)]; sh_ = .45+.55*float(np.clip(q[:,2].mean()/h_,0,1)); v_ = rr.uniform(.8,1.25)*sh_; cl += [[c*v_ for c in m.diffuse_color[:3]]]*len(q)
-            vs2 = E(pp,np.float32)
-        out = dict(pos=put_(vs2.astype(np.float32)),idx=put_(E(tr,np.uint32).ravel()),col=put_((np.sqrt(np.clip(E(cl,float)*1.25,0,1))*255).astype(np.uint8)))
-        if nm != "boulder" and CARD: out["uv"] = put_(E(uv_,np.float32))
-    inst = []
-    for o in os_: s,a = lit(o); inst.append((*o.location,o.rotation_euler.z,o.scale.x,o.scale.z,s,a))
-    meta["plants"].append(dict(kind=nm,height=h_,inst=put_(E(inst,np.float32)),**out))
+            n_ += 1
+            if n_%step: continue
+            pts = pts.mean(0)+(pts-pts.mean(0))*grow
+        k = len(out["p"]); out["p"] += pts.tolist(); out["n"] += [d["n"][i] for i in q]; out["c"] += [d["c"][i] for i in q]; out["u"] += [d["u"][i] for i in q]; out["q"].append(tuple(range(k,k+len(q))))
+    return out
+if PART != "walk":
+    every = [o for os_ in hero.values() for o in os_]; saved = [os.path.join(DST,f"glow{k}.npy") for k in range(3)]; k_ = int(PART[-1]) if HELP else 0
+    if HELP: np.save(saved[k_],E([lit(o) for o in every[k_::3]],float)); say("light on plants",len(every[k_::3])); sys.exit(0)
+    if all(map(os.path.exists,saved)): glow_ = np.zeros((len(every),2)); [glow_.__setitem__(slice(k,None,3),np.load(f)) for k,f in enumerate(saved)]
+    else: glow_ = E([lit(o) for o in every],float)
+    glow_ = dict(zip(every,glow_.tolist()))
+for me,os_ in ({} if HELP else hero).items():
+    nm = me.name.split(".")[0]; inst = [(*o.location,o.rotation_euler.z,o.scale.x,o.scale.z,*glow_[o]) for o in os_]
+    if me in WEBP:
+        d = WEBP[me]; far = d["lo"] or (thin(d,4,1.75) if nm.startswith("tree ") else None); out = dict(hi=cards_(d),lo=cards_(far) if far else None,sway=d["sway"],reach=d["reach"],height=d["h"])
+        if "tv" in d: q_ = E(d["tf"],np.uint32); out.update(trunk=put_(E(d["tv"],np.float32)),tidx=put_(q_[:,[0,1,2,0,2,3]].ravel()))
+    else:
+        vs = E([v.co[:] for v in me.vertices],np.float32); b = bmesh.new(); bmesh.ops.create_icosphere(b,subdivisions=4 if PHONE else 5,radius=1); kd = BVHTree.FromPolygons(vs.tolist(),[p_.vertices[:] for p_ in me.polygons]); pp = []
+        for v in b.verts: hit = kd.ray_cast(v.co*6+Vector((0,0,.1)),-v.co); pp.append(tuple(hit[0]) if hit[0] else tuple(v.co*.7))
+        out = dict(pos=put_(E(pp,np.float32)),idx=put_(E([tuple(v.index for v in f.verts) for f in b.faces],np.uint32).ravel()),height=float(vs[:,2].max())); b.free()
+    meta["plants"].append(dict(kind=nm,inst=put_(E(inst,np.float32)),**out))
 say("plants",sum(len(v) for v in hero.values()))
 # ---------------- where you can walk: flood outward from the front path, 10 cm at a time
 CELL = .1; WX0,WX1,WY0,WY1 = -21.0,31.0,-17.0,11.0; WET = {"pool","lake","tub","stream"}; tv_,tf,tk = V.tolist(),[],[]
 for f in faces:
     kd_ = KIND.get(mats[f[1]],"s")
-    if kd_ in ("fall","fire","bulb","gas") or f[5].startswith(("rug","net")): continue
+    if kd_ in ("fall","fire","bulb","gas") or f[5].startswith(("rug","net")) or f[5] in MOVES or mats[f[1]] in (DECAL,DECALG): continue
     for t in tri(f): tf.append([f[0][i] for i in t]); tk.append(kd_)
 base = len(tv_); tv_ += HV.tolist()
 for p_ in hill.data.polygons: q = p_.vertices; tf += [[base+q[0],base+q[1],base+q[2]],[base+q[0],base+q[2],base+q[3]]]; tk += ["s","s"]
-trees_ = [(o.location.x,o.location.y,o.location.z,(.035*o.scale.x*34 if o.name[0]=="r" else .2)) for o in plants if o.name[0] in "rcj"]+[(o.location.x,o.location.y,o.location.z,.75*o.scale.x) for o in plants if o.name[0]=="b" and o.scale.x > .45]
+trees_ = [(o.location.x,o.location.y,o.location.z,WEBP[o.data]["trunk"]*o.scale.x) for o in plants if o.data in WEBP and WEBP[o.data]["trunk"]]+[(o.location.x,o.location.y,o.location.z,.75*o.scale.x) for o in plants if o.name.startswith("boulder") and o.scale.x > .45]
 bvh = BVHTree.FromPolygons(tv_,tf); DN,UP = Vector((0,0,-1)),Vector((0,0,1)); ring_ = [Vector((math.cos(a),math.sin(a),0)) for a in np.linspace(0,2*np.pi,8,endpoint=False)]; memo = {}
 def floors(i,j,z):                                   # floor under this spot reachable from height z, or None
     x,y = WX0+(i+.5)*CELL, WY0+(j+.5)*CELL; hit = bvh.ray_cast(Vector((x,y,z+.46)),DN,1.1)
@@ -252,6 +273,8 @@ for f in spec:
     if d_ > .4: meta["mirrors"].append([*c_,round(n_.x),round(n_.y),round(min(d_,9),2)])
 print("MIRRORS",[[round(q,2) for q in m] for m in meta["mirrors"]])
 start = (int((4.9-WX0)/CELL),int((-5.0-WY0)/CELL)); z0_ = floors(*start,.12); assert z0_ is not None,"start blocked"; NXW,NYW = int((WX1-WX0)/CELL),int((WY1-WY0)/CELL); seen = {(start[0],start[1],round(z0_*4)):z0_}; todo = [(start[0],start[1],z0_)]; qh = 0
+WALK = os.path.join(DST,"walk.npy")
+if os.path.exists(WALK) and not HELP: seen = {(int(a),int(b),int(c)):z for a,b,c,z in np.load(WALK)}; todo = []
 while qh < len(todo):
     i,j,z = todo[qh]; qh += 1
     for di,dj in ((1,0),(-1,0),(0,1),(0,-1)):
@@ -263,10 +286,11 @@ while qh < len(todo):
         if f_ is None or f_-z > .42 or z-f_ > .6: continue
         k = (a,b,round(f_*4))
         if k not in seen: seen[k] = f_; todo.append((a,b,f_))
+if HELP: np.save(WALK,E([(*k,z) for k,z in seen.items()],float)); say("walkable cells",len(seen)); sys.exit(0)
 cells = sorted(seen.items()); wk = np.zeros((len(cells),3),np.float32)
 for n_,((a,b,_),z) in enumerate(cells): wk[n_] = (a,b,z)
 meta["walk"] = dict(cell=CELL,x0=WX0,y0=WY0,nx=NXW,ny=NYW,data=put_(wk)); say("walkable cells",len(cells))
-ROOMS = {"Front door":(4.9,-5.0,.12),"Mudroom":(5.4,-1.0,.03),"Workshop":(-2,-.2,.03),"Hobby room":(.2,-7.6,G),"Garage":(8,-8.3,G),"Bunk nook":(.2,-5.6,G),"Basement bath":(3.5,-2.1,G),"Stair hall":(3.4,-.2,.03),"Living room":(-6.0,4.0,z2),"Kitchen":(.9,5.9,z2),"Pool terrace":(-12.0,3.2,z2),"Front deck":(1,-1.2,z2),"Kid's room 1":(4.7,3.4,z2),"Kid's room 2":(8.9,3.4,z2),"Kids' lounge":(10.7,7.4,z2),"Family bathroom":(4.75,6.75,z2),"Treehouse":(20.35,-2.0,z2),"Net lounge":(11.6,-1.2,z2),"Bedroom":(4.6,.8,z3),"Dressing room":(4.95,3.75,z3),"Study":(-2.2,4.3,z3),"Sauna":(15.3,4.85,z3),"Quiet garden":(-7.4,2.0,z3),"Bathroom":(8.0,3.6,z3),"Hot tub deck":(12.0,4.9,z3)}; meta["rooms"] = {}
+ROOMS = {"Front door":(4.9,-5.0,.12),"Mudroom":(5.4,-1.0,.03),"Workshop":(-3.5,-2.8,.03),"Hobby room":(.2,-7.6,G),"Garage":(5.3,-5.0,G),"Bunk nook":(.2,-5.6,G),"Basement bath":(3.5,-2.1,G),"Stair hall":(3.4,-.2,.03),"Living room":(-6.0,4.0,z2),"Kitchen":(.9,5.9,z2),"Pool terrace":(-12.0,3.2,z2),"Front deck":(1,-1.2,z2),"Kid's room 1":(4.7,3.4,z2),"Kid's room 2":(8.9,3.4,z2),"Kids' lounge":(10.7,7.4,z2),"Family bathroom":(4.75,6.75,z2),"Wine cellar":(3.9,.42,G),"Hidden room":(-1.4,8.9,z3),"Treehouse":(20.35,-2.0,z2),"Net lounge":(11.6,-1.2,z2),"Bedroom":(4.6,.8,z3),"Dressing room":(4.95,3.75,z3),"Study":(-2.2,4.3,z3),"Sauna":(15.3,4.85,z3),"Quiet garden":(-7.4,2.0,z3),"Bathroom":(8.0,3.6,z3),"Hot tub deck":(12.0,4.9,z3)}; meta["rooms"] = {}
 for n_,(x,y,z) in ROOMS.items():
     c = [(math.hypot(WX0+(a+.5)*CELL-x,WY0+(b+.5)*CELL-y),a,b,q) for (a,b,_),q in cells if abs(q-z) < .4]; best = min(c) if c else (99,0,0,0); print("ROOM",n_,"reached" if best[0] < .8 else "NOT REACHED",round(best[0],2)); meta["rooms"][n_] = [WX0+(best[1]+.5)*CELL,WY0+(best[2]+.5)*CELL,best[3]] if best[0] < .8 else None
 open(os.path.join(DST,"house.bin.gz"),"wb").write(gzip.compress(bytes(blob),6)); json.dump(meta,open(os.path.join(DST,"house.json"),"w")); say("saved",len(blob)//1000000,"MB raw")

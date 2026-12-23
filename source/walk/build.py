@@ -6,10 +6,10 @@ for f in sorted(os.listdir(data)):
     if f.endswith((".jpg",".png",".gz")): parts.append(f'<script type="text/plain" id="a-{f}">{base64.b64encode(open(os.path.join(data,f),"rb").read()).decode()}</script>')
     elif f == "house.json": parts.append(f'<script type="text/plain" id="a-{f}">{rd(data,f)}</script>')
 for v in ("valley.jpg","valley-dusk.jpg"): parts.append(f'<script type="text/plain" id="a-{v}">{base64.b64encode(open(os.path.join(here,v),"rb").read()).decode()}</script>')   # the view, a smaller copy of valley-360.exr
-names = [f[:-4] for f in sorted(os.listdir(os.path.join(here,"..","pictures"))) if f.endswith(".jpg")]; tmp = tempfile.mkdtemp()
+parts.append(f'<script type="text/plain" id="a-details.jpg">{base64.b64encode(open(os.path.join(here,"..","pictures","details.jpg"),"rb").read()).decode()}</script>'); names = [f[:-4] for f in sorted(os.listdir(os.path.join(here,"..","pictures"))) if f.endswith(".jpg") and f != "details.jpg"]; tmp = tempfile.mkdtemp()
 for n in names:                                          # paintings and photographs, sized for the wall
     f = os.path.join(tmp,n+".jpg"); subprocess.run(["sips","-Z","1500","-s","format","jpeg","-s","formatOptions","84",os.path.join(here,"..","pictures",n+".jpg"),"--out",f],check=True,capture_output=True); parts.append(f'<script type="text/plain" id="a-pic-{n}.jpg">{base64.b64encode(open(f,"rb").read()).decode()}</script>')
 shutil.rmtree(tmp)
 for i,f in (("three-core","three.core.min.js"),("three","three.module.min.js")):
     js = rd(three,f); assert "</script" not in js.lower(); parts.append(f'<script type="text/plain" id="{i}">{js}</script>')
-page = rd(here,"page.html").replace("<!--ASSETS-->","\n".join(parts)).replace("/*APP*/",rd(here,"app.js").replace("/*EXTRAS*/",rd(here,"extras.js")).replace("/*EFFECTS*/",rd(here,"effects.js"))); open(out,"w",encoding="utf8").write(page); print("OK", out, round(os.path.getsize(out)/1e6,1), "MB")
+page = rd(here,"page.html").replace("<!--ASSETS-->","\n".join(parts)).replace("/*APP*/",__import__("re").sub(r"/\*([A-Z]+)\*/",lambda m: rd(here,m[1].lower()+".js"),rd(here,"app.js"))); open(out,"w",encoding="utf8").write(page); print("OK", out, round(os.path.getsize(out)/1e6,1), "MB")

@@ -4,9 +4,9 @@ import os, sys, math, time
 HERE=os.path.dirname(os.path.abspath(__file__)); os.environ["HOUSE_WEB"]="1"; sys.argv=["x","--","/tmp"]
 src=open(os.path.join(HERE,"house.py")).read().split("# ================= cameras")[0]; __file__=os.path.join(HERE,"house.py"); exec(compile(src,"house.py","exec"))
 from mathutils.bvhtree import BVHTree
-SOFT=("fern","golden","poppies","reeds","sage","rug","sorrel","fig","cascade"); bpy.context.view_layer.update(); V,F,N=[],[],[]
+SOFT=("plant ","rug","fig","cascade"); bpy.context.view_layer.update(); V,F,N=[],[],[]
 for o in sc.collection.all_objects:
-    if o.type!='MESH' or o.name.startswith(SOFT): continue
+    if o.type!='MESH' or o.name.startswith(SOFT) or o.name in MOVES: continue
     M=o.matrix_world; b=len(V); V+=[M@v.co for v in o.data.vertices]
     for p in o.data.polygons: F.append([b+i for i in p.vertices]); N.append(o.name)
 T=BVHTree.FromPolygons(V,F); UP,DN=Vector((0,0,1)),Vector((0,0,-1)); bad=0; FT=3.28084
@@ -25,7 +25,7 @@ for k,(za,zb,n) in enumerate(FLIGHTS):
     if low[0]<2.032: fail("flight",k,"headroom",low)
     if not(.10<=rise<=.1969 and run>=.254 and w>=.914): fail("flight",k,"proportions")
 # 2. walk indoors only, from the basement to every room, 5 cm at a time, 6 ft 6 of clear height, 16 in body
-C=.05; IN=lambda x,y,z: (z<-1 and -3<x<12 and -12<y<7) or (-1<=z<2.9 and -5.2<x<7 and -3.7<y<7.8) or (2.9<=z<6.4 and -9.3<x<12.2 and 0<y<10.4) or (z>=6.4 and -4.5<x<10.6 and -1.2<y<8)
+C=.05; IN=lambda x,y,z: (z<-1 and -3<x<12 and -12<y<7) or (-1<=z<2.9 and -5.2<x<7 and -3.7<y<7.8) or (2.9<=z<6.4 and -9.3<x<12.2 and 0<y<10.4) or (z>=6.4 and -4.5<x<10.6 and -1.2<y<8) or (z>=6.4 and -2.6<x<-.4 and 7.7<y<10)
 ring=[Vector((math.cos(a*math.pi/4),math.sin(a*math.pi/4),0)) for a in range(8)]
 def stand(x,y,z):
     h=T.ray_cast(Vector((x,y,z+.30)),DN,.62)
@@ -45,6 +45,6 @@ while q_<len(todo):
         if f is None or abs(f-z)>.23: continue
         seen[(a,b,round(f*2))]=f; todo.append((a,b,f))
 print("indoor spots",len(seen))
-for n,x,y,z in (("Bunk nook",-.6,-3.2,G),("Small bath",3.5,-2.4,G),("Garage",5.0,-8.3,G),("Mudroom",4.6,-1.5,.03),("Workshop",-.2,-2.8,.03),("Kitchen",-1.5,6.3,z2),("Living",-6,3.6,z2),("Pantry",3.3,9.2,z2),("Family bath",5.6,7.2,z2),("Toilet room",7.2,9.1,z2),("Family shower",5.8,9.4,z2),("Laundry",9.0,8.0,z2),("Lounge",10.6,7.4,z2),("Kid 1",5.0,3.5,z2),("Kid 2",9.1,3.5,z2),("Bedroom",4.6,.6,z3),("Dressing",4.0,4.4,z3),("Bath",7.6,3.6,z3),("Study",-2.0,4.4,z3)):
+for n,x,y,z in (("Bunk nook",-.6,-3.2,G),("Small bath",3.5,-2.4,G),("Garage",5.0,-8.3,G),("Mudroom",4.6,-1.5,.03),("Workshop",-.2,-2.8,.03),("Kitchen",-1.5,6.3,z2),("Living",-6,3.6,z2),("Pantry",3.3,9.2,z2),("Family bath",5.6,7.2,z2),("Toilet room",7.2,9.1,z2),("Family shower",5.8,9.4,z2),("Laundry",9.0,8.0,z2),("Lounge",10.6,7.4,z2),("Kid 1",5.0,3.5,z2),("Kid 2",9.1,3.5,z2),("Bedroom",4.6,.6,z3),("Dressing",4.0,4.4,z3),("Bath",7.6,3.6,z3),("Study",-2.0,4.4,z3),("Wine cellar",4.0,.4,G),("Toilet room upstairs",6.8,7.2,z3),("Hidden room",-1.4,8.9,z3)):
     d=min((math.hypot(a*C-x,b*C-y) for (a,b,_),f in seen.items() if abs(f-z)<.3),default=99); print("ROUTE",n,"ok" if d<.45 else "NOT REACHED",round(d,2)); d<.45 or fail("route",n)
 sys.exit(f"{bad} problems") if bad else print("ALL GOOD")

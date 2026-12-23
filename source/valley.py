@@ -13,7 +13,7 @@ def vn(x, y):
     return (g(0,0)*(1-u)+g(1,0)*u)*(1-v)+(g(0,1)*(1-u)+g(1,1)*u)*v
 def fbm(x, y, o=5): return sum(vn(x*2.03**i+17.3*i, y*2.03**i+5.1*i)*.5**(i+1) for i in range(o))/(1-.5**o)*2-1
 def ridged(x, y, o=5): return sum(np.maximum(0,1-np.sqrt((2*vn(x*2.07**i+31.7*i, y*2.07**i+9.2*i)-1)**2+.03))**1.5*.42**(i+1) for i in range(o))/.72
-RIDGES = [(900,14,300,1),(1700,105,420,2),(2900,265,680,3),(4700,500,1000,4),(7600,850,1600,5),(11800,1330,2400,6)]       # distance, crest height, half width
+RIDGES = [(900,10,300,1),(1700,62,420,2),(2900,120,680,3),(4700,205,1000,4),(11800,420,2400,6)]       # distance, crest height, half width
 def height(x, y):
     f = -y; near = np.where(f > 0, -.5*f, np.minimum(.62*-f, 150+.10*-f)); near = np.maximum(near, -165+.02*np.abs(x)) + 22*fbm(x/210+3, y/210, 4)*np.clip((np.hypot(x,y)-60)/200,0,1)
     h = np.where(f < 420, near, -165+14*fbm(x/260, y/260, 3))
@@ -21,8 +21,11 @@ def height(x, y):
         cen = d_+w*.75*fbm(x/(w*4.2)+s*7.7, x*0+s, 3); crest = top_*(1+.62*fbm(x/(w*2.6)+s*3.1, x*0+s*2.7, 4))+165
         t = np.abs(f-cen)/w; prof = np.clip(1-t, 0, 1)**.92; spur = ridged(x/(w*.85)+s, y/(w*1.25), 5)
         h = np.maximum(h, -165+crest*prof*(.66+.50*spur))
+    # Mount Tamalpais on the skyline: a long shoulder, a saddle, and the pointed east peak, a little right of centre
+    u = (x+1700)/1000; crest = 690*np.exp(-np.abs((u-.35)/(.95+.25*np.sign(.35-u)))**1.55)+250*np.exp(-((u+1.35)/.85)**2)+300*np.exp(-((u+2.9)/1.25)**2)+215*np.exp(-((u+5.2)/2.0)**2)+170*np.exp(-((u-2.7)/1.5)**2)+110*np.exp(-((u-5.4)/2.2)**2)
+    t = np.abs(f-7300-180*fbm(x/900+4, x*0+9, 3))/(1700+1.3*crest); h = np.maximum(h, -165+(crest*1.12+165)*np.clip(1-t,0,1)**1.05*(.84+.22*ridged(x/760+2, y/1500, 5)))
     return h
-def meadow(x, y): return fbm(x/330+2.2, y/210+7.6, 4)+.42*fbm(x/70, y/55, 4)-.05
+def meadow(x, y): return fbm(x/330+2.2, y/210+7.6, 4)+.42*fbm(x/70, y/55, 4)-.05+.46*np.clip((-y-700)/900,0,1)*np.clip((height(x,y)+90)/110,0,1)-.30*np.clip((-y-5600)/900,0,1)      # open golden hillsides above the fog, dark forest in the gullies
 
 # ---------------- haze, valley fog: every material passes through it
 def hazed(t, shader):
@@ -41,7 +44,7 @@ t = NT("terrain"); at = t.n("Attribute"); at.attribute_name = "meadow"; a = t.no
 gold = t.ramp(t.math("ADD",t.math("MULTIPLY",a,.6),t.math("MULTIPLY",b_,.4)), [(.35,(.21,.145,.045)),(.5,(.36,.245,.075)),(.65,(.27,.215,.065))]); dark = t.ramp(b_, [(.3,(.020,.034,.012)),(.7,(.05,.066,.022))])
 t.set(Base_Color=t.mix(dark, gold, at.outputs["Fac"]), Roughness=1, Specular_IOR_Level=0); hazed(t, t.b.outputs[0]); LAND = t.m
 TREEM = []
-for a_,b2 in (((.018,.040,.013),(.050,.088,.026)),((.026,.050,.014),(.075,.110,.030)),((.060,.074,.022),(.125,.135,.045))):
+for a_,b2 in (((.024,.046,.016),(.064,.098,.034)),((.034,.058,.018),(.090,.120,.038)),((.058,.078,.026),(.135,.150,.055))):
     t = NT("far foliage"); oi = t.n("ObjectInfo"); g = t.n("NewGeometry"); r = t.math("ADD", t.math("MULTIPLY", oi.outputs["Random"], .7), t.math("MULTIPLY", g.outputs["Random Per Island"], .3)); col = t.ramp(r, [(0,a_),(1,b2)])
     t.set(Base_Color=col, Roughness=.9, Specular_IOR_Level=.1); tr = t.n("BsdfTranslucent"); t.l(col, tr.inputs[0]); mx = t.n("MixShader"); mx.inputs[0].default_value = .3; t.l(t.b.outputs[0], mx.inputs[1]); t.l(tr.outputs[0], mx.inputs[2]); hazed(t, mx.outputs[0]); TREEM.append(t.m)
 
@@ -58,10 +61,10 @@ cz = height(76*np.cos(an), 76*np.sin(an)); cv_ = [(76*math.cos(a), 76*math.sin(a
 def conifer(seed, slim, mat, n=26, dense=1):                       # ragged layered cone, height 1
     r_ = random.Random(seed); v,f = [],[]
     for k in range(n):
-        q = k/(n-1); z = .10+.88*q; L = slim*((1-q)**.8+.045)*r_.uniform(.65,1.25)
+        q = k/(n-1); z = .10+.88*q; L = slim*((1-q)**.62*.86+.04)*r_.uniform(.45,1.25)*(1+.35*math.sin(q*17+seed*2.1)*math.sin(q*7+seed))
         m = int((9 if q < .6 else 6)*dense); off = r_.uniform(0,6.28)
         for s in range(m):
-            a = off+s*2*math.pi/m+r_.uniform(-.25,.25); l = L*r_.uniform(.6,1.2); w = l*.42/dense; c,s_ = math.cos(a),math.sin(a); b = len(v); z0 = z+r_.uniform(-.012,.012)
+            a = off+s*2*math.pi/m+r_.uniform(-.25,.25); l = L*r_.uniform(.35,1.35); w = l*.42/dense; c,s_ = math.cos(a),math.sin(a); b = len(v); z0 = z+r_.uniform(-.012,.012)
             v += [(0,0,z0+.030),(c*l*.62-s_*w,s_*l*.62+c*w,z0-.005),(c*l,s_*l,z0-.030-l*.12),(c*l*.62+s_*w,s_*l*.62-c*w,z0-.005)]; f.append((b,b+1,b+2,b+3))
     b = len(v); v += [(.012*math.cos(q*1.57),.012*math.sin(q*1.57),0) for q in range(4)]+[(0,0,1)]; f += [(b+q,b+(q+1)%4,b+4) for q in range(4)]
     return proto(f"conifer{seed}", v, f, [mat])
@@ -71,15 +74,15 @@ def broad(seed, mat, n=260, z=1):                                # rounded oak /
         d = Vector((r_.gauss(0,1),r_.gauss(0,1),r_.gauss(0,1))).normalized(); c = Vector((d.x*.52,d.y*.52,.55+d.z*.42))*r_.uniform(.62 if n>300 else .86,1.05)*(1+.16*math.sin(d.x*5+seed)*math.sin(d.y*6+d.z*4)); a = d.orthogonal().normalized(); b_ = d.cross(a); q = r_.uniform(0,6.28); s = r_.uniform(.07,.13)*z; a,b_ = (a*math.cos(q)+b_*math.sin(q))*s,(b_*math.cos(q)-a*math.sin(q))*s; k0 = len(v)
         v += [tuple(c-a),tuple(c+b_+d*.02),tuple(c+a),tuple(c-b_+d*.02)]; f.append((k0,k0+1,k0+2,k0+3))
     return proto(f"crown{seed}", v, f, [mat])
-kinds = [conifer(1,.15,TREEM[0]),conifer(2,.18,TREEM[0]),conifer(3,.13,TREEM[1]),conifer(4,.20,TREEM[1]),conifer(5,.16,TREEM[0]),broad(6,TREEM[2]),broad(7,TREEM[1])]+[conifer(11,.15,TREEM[0],64,2.4),conifer(12,.18,TREEM[0],58,2.6),conifer(13,.13,TREEM[1],70,2.2),conifer(14,.20,TREEM[1],60,2.6),conifer(15,.16,TREEM[0],66,2.4),broad(16,TREEM[2],5200,.24),broad(17,TREEM[1],5200,.24)]
+kinds = [conifer(1,.13,TREEM[0]),conifer(2,.15,TREEM[0]),conifer(3,.12,TREEM[1]),conifer(4,.16,TREEM[1]),conifer(5,.14,TREEM[0]),broad(6,TREEM[2]),broad(7,TREEM[1])]+[conifer(11,.125,TREEM[0],90,3.0),conifer(12,.15,TREEM[0],84,3.2),conifer(13,.11,TREEM[1],96,2.8),conifer(14,.16,TREEM[1],86,3.2),conifer(15,.135,TREEM[0],92,3.0),broad(16,TREEM[2],5200,.24),broad(17,TREEM[1],5200,.24)]
 col_ = bpy.data.collections.new("treekinds"); [col_.objects.link(bpy.data.objects.new(f"k{i:02d}",m)) for i,m in enumerate(kinds)]
 binmax = np.maximum.accumulate((Z-EYE[2])/np.hypot(X-EYE[0],Y-EYE[1]), axis=0)                # highest slope seen so far in each direction
 P,Sc,Rt,Id = [],[],[],[]
 for r0,r1,gap,hh in ((62,420,7.0,(20,38)),(420,1700,8.5,(20,38)),(1700,3800,13,(22,42)),(3800,7800,24,(30,52)),(7800,14500,48,(45,75))):
     n = int(math.pi*(r1**2-r0**2)/gap**2); r = np.sqrt(rs.uniform(r0**2,r1**2,n)); a = rs.uniform(0,2*np.pi,n); x,y = r*np.cos(a),r*np.sin(a); z = height(x,y); mm = meadow(x,y)
-    keep = (mm < .19) | (rs.random(n) < .10*np.clip(1.6-(mm-.19)*4,.15,1.6)) | (r < 330); H = rs.uniform(*hh,n)*(.75+.5*vn(x/90,y/90)); kind = np.where((rs.random(n) < .16)|(mm > .10), rs.integers(5,7,n), rs.integers(0,5,n)); H = np.where(kind > 4, H*.48, H)
+    keep = (mm < .19) | (rs.random(n) < .10*np.clip(1.6-(mm-.19)*4,.15,1.6)) | (r < 330); H = rs.uniform(*hh,n)*(.75+.5*vn(x/90,y/90)); kind = np.where((rs.random(n) < np.where((r < 420)&(y < 0),.62,.20))|(mm > .10), rs.integers(5,7,n), rs.integers(0,5,n)); H = np.where(kind > 4, H*.48, H)
     ia = (a/(2*np.pi)*NA).astype(int)%NA; ir = np.clip((np.log(r/40)/np.log(15500/40)*(NR-1)).astype(int)-1,0,NR-1); keep &= (z+H-EYE[2])/r > binmax[ir,ia]-.004
-    if r0 < 100: keep &= ~((y < -20)&(np.abs(x) < 30+(-y)*.55)&(z+H > -9))                       # keep the outlook from the house open
+    if r0 < 100: keep &= ~((y < -20)&(np.abs(x) < 30+(-y)*.55)&(z+H > -9)) & ~((y < -20)&(np.abs(x) < 30+(-y)*.9)&(rs.random(n) < .38))                       # keep the outlook from the house open
     P.append(np.stack([x,y,z-.5],-1)[keep]); Sc.append(H[keep]); Rt.append(rs.uniform(0,6.28,n)[keep]); Id.append((kind+7*(r < 420))[keep])
 P,Sc,Rt,Id = map(np.concatenate,(P,Sc,Rt,Id)); print("TREES",len(P),flush=True)
 pm = bpy.data.meshes.new("points"); pm.vertices.add(len(P)); pm.vertices.foreach_set("co",P.astype(np.float32).ravel())
