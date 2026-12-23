@@ -2,13 +2,13 @@
 Each plant is built once from bent cards (small flat pieces with leaves drawn on them) and planted many times. Blender uses the cards for shadows; the walkthrough draws the leaves."""
 import kit; from kit import *
 WEBP = {}                                                # plant mesh -> the arrays the walkthrough needs
-CELL_ = {"redwood":(0,0,2,1),"frond":(2,0,2,1),"oak":(0,1,1,1),"laurel":(1,1,1,1),"maple":(2,1,1,1),"small":(3,1,1,1),"gold":(0,2,1,1),"green":(1,2,1,1),"reed":(2,2,1,1),"sorrel":(3,2,1,1),"lupine":(0,3,1,1),"poppy":(1,3,1,1),"ceanothus":(2,3,1,1),"iris":(3,3,1,1)}   # column, row, width, height on a 4 x 4 sheet
+CELL_ = {"redwood":(0,0,2,1),"frond":(2,0,2,1),"oak":(0,1,1,1),"laurel":(1,1,1,1),"maple":(2,1,1,1),"small":(3,1,1,1),"gold":(0,2,1,1),"green":(1,2,1,1),"reed":(2,2,1,1),"sorrel":(3,2,1,1),"lupine":(0,3,1,1),"poppy":(1,3,1,1),"ceanothus":(2,3,1,1),"iris":(3,3,1,1),"bough":(0,4,2,1),"curtain":(2,4,2,1)}   # column, row, width, height on a sheet 4 across and 5 down
 V3 = Vector
 class Plant:
     def __init__(s, name, mat, bark=None): s.name,s.mat,s.bark = name,mat,bark or BARK; s.p,s.n,s.c,s.u,s.q = [],[],[],[],[]; s.bv,s.bf,s.lv,s.lf = [],[],[],[]
     def quad(s, pts, uv, cell, nor, col, keep=.62):       # pts, uv, nor: four each (or one normal)
         k = len(s.p); x,y,w,h = CELL_[cell]; e = .012; nor = nor if isinstance(nor,list) else [nor]*4
-        for p_,(a,b),n_ in zip(pts,uv,nor): s.p.append(tuple(p_)); s.n.append(tuple(n_)); s.c.append(col if not isinstance(col,list) else col[len(s.p)-1-k]); s.u.append(((x+e+(w-2*e)*a)/4,(y+e+(h-2*e)*b)/4))
+        for p_,(a,b),n_ in zip(pts,uv,nor): s.p.append(tuple(p_)); s.n.append(tuple(n_)); s.c.append(col if not isinstance(col,list) else col[len(s.p)-1-k]); s.u.append(((x+e+(w-2*e)*a)/4,(y+e+(h-2*e)*b)/5))
         s.q.append((k,k+1,k+2,k+3)); m = sum((V3(p_) for p_ in pts),V3())/4; b = len(s.lv); s.lv += [tuple(m+(V3(p_)-m)*keep) for p_ in pts]; s.lf.append((b,b+1,b+2,b+3))
     def card(s, c, up, side, cell, nor, col, keep=.62):   # up and side are half sizes
         c,up,side = V3(c),V3(up),V3(side); s.quad([c-up-side,c-up+side,c+up+side,c+up-side],[(0,1),(1,1),(1,0),(0,0)],cell,nor,col,keep)
@@ -28,37 +28,53 @@ def mul(c, k): return tuple(max(0,min(1,q*k)) for q in c)
 def mixc(a, b, t): return tuple(x+(y-x)*t for x,y in zip(a,b))
 
 # ------------------------------------------------------------------ coast redwood: straight fluted trunk, ragged narrow crown, boughs that hang
-def redwood(h, seed):
-    r_ = random.Random(seed); R = r_.uniform; s = Plant("tree redwood",kit.NEEDLE); lo = Plant("lo",kit.NEEDLE); ph = R(0,9); lean = (R(-.012,.012),R(-.012,.012)); base_ = R(.26,.42)
-    axis = lambda z: V3((lean[0]*z*z/h+.0035*h*math.sin(z/h*5+ph),lean[1]*z*z/h+.0035*h*math.cos(z/h*4+ph),z))
+def redwood(h, seed, full=1.0, bare=None, twin=0, wild=1.0):       # full = how dense, bare = trunk before the crown starts, twin = a second top, wild = how uneven
+    r_ = random.Random(seed); R = r_.uniform; s = Plant("tree redwood",kit.NEEDLE); lo = Plant("lo",kit.NEEDLE); far = Plant("far",kit.NEEDLE); ph = R(0,9); lean = (R(-.016,.016),R(-.016,.016)); base_ = bare or R(.24,.36)
+    axis = lambda z: V3((lean[0]*z*z/h+.0035*h*math.sin(z/h*5+ph),lean[1]*z*z/h+.0035*h*math.cos(z/h*4+ph),z)); noz = lambda *q: noise.noise(V3(q))
     n = 28; hs = [-.05,-.012,0,.012,.028,.05,.09,.15,.24,.36,.5,.65,.8,.92,.985]; tv = []
     for z in hs:
         t = max(0,z); r = h*(.0165*(1-t)**.80+.0165*math.exp(-t*40)+.0004); a_ = axis(z*h)
         for i in range(n): a = 2*math.pi*i/n; k = 1+(.10*math.exp(-t*16)+.035)*math.sin(a*6+ph+t*7)+.045*math.sin(a*11-t*14)+.10*math.exp(-t*30)*math.sin(a*3+ph*2); tv.append((a_.x+r*k*math.cos(a),a_.y+r*k*math.sin(a),z*h))
     tf = [(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(len(hs)-1) for i in range(n)]; s.bv += tv; s.bf += tf
-    def bough(z, a, L, q, dead=False):
-        c,q_ = math.cos(a),math.sin(a); o = axis(z)+V3((c,q_,0))*h*.012*(1-q); rise = -.10+.62*q**1.5+R(-.08,.10); droop = (.34+.30*(1-q))*R(.75,1.2); f = lambda t: o+V3((c*L*t,q_*L*t,L*(rise*t-droop*t*t))); side = V3((-q_,c,0)); out = V3((c,q_,.55)).normalized()
-        s.limb([f(0),f(.4),f(.8)],.010*L+.010,.004,5,(.16,.085,.055))
+    def bough(root, a, L, q, dead=False):                 # a limb that sags and lifts again at the tip; sprays lie along it and hang from it
+        a2 = a+R(-.35,.35); c,q_ = math.cos(a),math.sin(a); rise = -.22+.80*q**1.6+R(-.14,.14); droop = (.42+.26*(1-q))*R(.6,1.35); lift = R(.05,.24); bx,by = math.cos(a2)-c,math.sin(a2)-q_
+        f = lambda t: root+V3(((c+bx*t)*L*t,(q_+by*t)*L*t,L*(rise*t-droop*t*t+lift*t**4))); side = V3((-q_,c,0)); out = V3((c,q_,.50)).normalized()
+        s.limb([f(0),f(.4),f(.8)],.010*L+.008,.003,4,(.16,.085,.055))
         if dead: return
-        tone = (.72+.42*q+R(-.10,.14)); hue = R(0,1); ci = mixc((.050,.082,.040),(.070,.094,.038),hue); co_ = mixc((.092,.142,.060),(.132,.168,.066),hue)
-        W = min(1.05,.16+L*.24); pts = [f(t) for t in (.10,.42,.74,1.04)]; no = [(out*.55+V3((0,0,.75))).normalized(),(out*.7+V3((0,0,.6))).normalized(),out,(out-V3((0,0,.12))).normalized()]; cs = [mul(ci,tone*.42),mul(ci,tone*.85),mul(co_,tone*.95),mul(co_,tone*1.15)]
-        for tl in (.30,-.52): s.strip(pts,(side*math.cos(tl)+V3((0,0,math.sin(tl)))),[W*.85,W,W*.92,W*.5],"redwood",no,cs)
-        for i in range(int(L*1.15)):                      # smaller sprays hanging off the bough
-            t = R(.30,.95); sg = 1 if i%2 else -1; p = f(t); d = (side*sg*R(.5,.95)+V3((c,q_,0))*R(.3,.8)+V3((0,0,R(-.75,-.18)))).normalized(); l = R(.45,.85)*min(1.5,L*.42); w2 = d.cross(V3((0,0,1))).normalized(); no2 = (out*.6+V3((0,0,.5))+side*sg*.4).normalized(); s.strip([p,p+d*l*.55,p+d*l+V3((0,0,-l*.18))],w2,[l*.30,l*.40,l*.22],"redwood",[no2]*3,[mul(ci,tone*.7),mul(co_,tone*.9),mul(co_,tone*1.12)])
-        lo.strip([f(.05),f(.5),f(1.06)],(side*.92+V3((0,0,.40))),[W*1.15,W*1.35,W*.7],"redwood",[no[0],no[1],no[3]],[mul(ci,tone*.5),mul(co_,tone*.8),mul(co_,tone*1.1)])
-        if r_.random() < .5: lo.strip([f(.05),f(.55),f(1.0)],(side*.80-V3((0,0,.60))),[W,W*1.2,W*.6],"redwood",[no[0],no[1],no[3]],[mul(ci,tone*.5),mul(co_,tone*.8),mul(co_,tone*1.05)])
-    cnt = int(h*10.5); az = R(0,6)
-    for b in range(cnt):
-        q = (b/cnt)**.88; z = h*(base_+(.992-base_)*q); az += 2.39996+R(-.55,.55); gap = noise.noise(V3((math.cos(az)*1.1+ph,math.sin(az)*1.1,z*.16)))
-        if gap < -.24 and q < .93: continue
-        prof = (.30+.70*min(1,q/.16))*(1-q)**.66*.098+.010; L = h*prof*R(.50,1.28)*(1+.75*gap); bough(z,az,max(.35,L),q)
-    for i in range(int(h*.32)): bough(h*R(.10,base_+.03),R(0,6.28),R(.5,1.7),0,True)              # dead stubs below the crown
-    for i in range(7): bough(h*R(base_*.55,base_),R(0,6.28),h*R(.018,.045),.05)                     # a few stray green boughs low down
-    for i in range(5):                                    # soft leading shoot
-        a = i*1.26; t_ = axis(h*.985); s.strip([t_,t_+V3((.10*math.cos(a),.10*math.sin(a),h*.018)),t_+V3((.22*math.cos(a),.22*math.sin(a),h*.034))],(-math.sin(a)*.6,math.cos(a)*.6,.4),[.22,.26,.05],"redwood",[V3((0,0,1))]*3,[(.12,.17,.06)]*3)
+        tone = (.66+.40*q+R(-.16,.18)); hue = R(0,1); ci = mixc((.040,.070,.036),(.066,.088,.032),hue); co_ = mixc((.082,.132,.056),(.140,.172,.060),hue); up_ = V3((0,0,1))
+        W = min(.80,.12+L*.19); D = min(.85,.16+L*.24)*R(.8,1.25); tw = R(-.55,.55); flat = side*math.cos(tw)+up_*math.sin(tw); lean_ = (up_+side*R(-.45,.45)+V3((c,q_,0))*R(-.25,.05)).normalized()
+        no = [(out*.5+up_*.8).normalized(),(out*.7+up_*.6).normalized(),out,(out-up_*.12).normalized()]; nd = [(out*.8+side*R(-.5,.5)-up_*.1).normalized()]*4; cs = [mul(ci,tone*.40),mul(ci,tone*.95),mul(co_,tone*1.12),mul(co_,tone*1.55)]; cd = [mul(v,.86) for v in cs]
+        ts = (.08,.40,.72,1.05); pts = [f(t) for t in ts]
+        s.strip(pts,flat,[W*.75,W,W*.90,W*.55],"bough",no,cs); s.strip([p-lean_*D*.74 for p in pts],lean_,[D*.7,D,D,D*.72],"curtain",nd,cd)
+        for i in range(int(1+L*1.5)):                     # smaller sprays filling out the limb
+            t = R(.25,.98); sg = 1 if i%2 else -1; p = f(t); d = (side*sg*R(.45,.95)+V3((c,q_,0))*R(.35,.95)+up_*R(-.80,-.05)).normalized(); l = R(.35,.75)*min(1.6,.30+L*.36); w2 = (d.cross(up_).normalized()+up_*R(-.5,.5)).normalized(); no2 = (out*.7+up_*.35+side*sg*.5).normalized(); s.strip([p,p+d*l*.55,p+d*l-up_*l*.20],w2,[l*.34,l*.46,l*.28],"bough",[no2]*3,[mul(ci,tone*.80),mul(co_,tone*1.12),mul(co_,tone*1.50)])
+        p3 = [f(.05),f(.55),f(1.08)]; n3 = [no[0],no[1],no[3]]; c3 = [cs[0],mul(co_,tone*.96),mul(co_,tone*1.50)]; big = 1.18
+        lo.strip([p-lean_*D*.74*big for p in p3],lean_,[D*.75*big,D*1.05*big,D*.75*big],"curtain",[nd[0]]*3,[mul(v,.86) for v in c3]); lo.strip(p3,flat,[W*.85*big,W*big,W*.6*big],"bough",n3,c3)
+        k = r_.random()
+        if L > .5 or k < .5:
+            if k < .62: far.strip([p-lean_*D*.8*1.3 for p in p3],lean_,[D*1.0,D*1.45,D*1.0],"curtain",[nd[0]]*3,[mul(v,.88) for v in c3])
+            else: far.strip(p3,flat,[W*1.1,W*1.4,W*.8],"bough",n3,c3)
+    def crown(foot, z0, z1, wide, cnt):
+        az = R(0,6)
+        for b in range(cnt):
+            q = (b/cnt)**.86; z = z0+(z1-z0)*q; az += 2.39996+R(-.7,.7); gap = noz(math.cos(az)*1.1+ph,math.sin(az)*1.1,z*.17)*wild; clump = noz(math.cos(az)*.7-ph,math.sin(az)*.7,z*.42)
+            if gap < -.22 and q < .90: continue
+            prof = (.34+.66*min(1,q/.20))*(1-q)**.72*wide+.009*h*(1-q*.6); L = prof*R(.42,1.25)*(1+.95*gap)*(1+.5*clump)
+            if r_.random() < .05 and q < .8: L *= 1.35
+            bough(foot(z)+V3((math.cos(az),math.sin(az),0))*h*.010*(1-q),az,max(.30,L),q)
+    top_ = .985 if not twin else twin; cnt = int(h*13.5*full); crown(axis,h*base_,h*.990,.086*h,cnt)
+    if twin:                                              # an old break: a second leader grew up beside the first
+        j = h*(twin-.06); a = R(0,6.28); g = V3((math.cos(a),math.sin(a),0)); foot = lambda z: axis(j)+g*min(1.1,.55+(z-j)*.10)*(1-math.exp(-(z-j)*.9))+V3((0,0,z-j)); s.limb([tuple(foot(j)),tuple(foot(j+h*.05)),tuple(foot(j+h*.13))],h*.0040,.02,6,(.16,.085,.055)); crown(foot,j+h*.02,j+h*.15,.040*h,int(h*2.4))
+    for i in range(int(h*.40)): z = h*R(.08,base_+.05); a = R(0,6.28); bough(axis(z)+V3((math.cos(a),math.sin(a),0))*h*.009,a,R(.4,1.9),0,True)      # dead stubs below the crown
+    for i in range(9): z = h*R(base_*.45,base_); a = R(0,6.28); bough(axis(z)+V3((math.cos(a),math.sin(a),0))*h*.009,a,h*R(.015,.045),.05)            # a few stray green boughs low down
+    for i in range(6):                                    # soft leading shoot
+        a = i*1.05; t_ = axis(h*.975); s.strip([t_,t_+V3((.08*math.cos(a),.08*math.sin(a),h*.016)),t_+V3((.18*math.cos(a),.18*math.sin(a),h*.030))],(-math.sin(a)*.6,math.cos(a)*.6,.4),[.16,.22,.05],"bough",[V3((0,0,1))]*3,[(.12,.17,.06)]*3)
+        for q3 in (lo,far)[:1 if i%2 else 2]: q3.strip([t_,t_+V3((.18*math.cos(a),.18*math.sin(a),h*.030))],(-math.sin(a)*.6,math.cos(a)*.6,.4),[.24,.08],"bough",[V3((0,0,1))]*2,[(.12,.17,.06)]*2)
     if r_.random() < .8:                                  # sprouts round the foot, as coast redwoods do
-        for i in range(9): a = R(0,6.28); d = h*.030; o = V3((d*math.cos(a),d*math.sin(a),0)); l = R(.6,1.5); s.strip([o,o+V3((.25*math.cos(a)*l,.25*math.sin(a)*l,l*.65)),o+V3((.62*math.cos(a)*l,.62*math.sin(a)*l,l))],(-math.sin(a),math.cos(a),0),[.22*l,.34*l,.12*l],"redwood",[V3((math.cos(a)*.5,math.sin(a)*.5,.8))]*3,[(.09,.13,.05),(.15,.20,.07),(.19,.23,.08)])
-    me = s.done(h*.030,0,0,.010); d = WEBP[me]; d["kind"] = "redwood"; d["tv"],d["tf"] = tv,tf; d["lo"] = dict(p=lo.p,n=lo.n,c=lo.c,u=lo.u,q=lo.q); return me
+        for i in range(9): a = R(0,6.28); d = h*.030; o = V3((d*math.cos(a),d*math.sin(a),0)); l = R(.6,1.5); s.strip([o,o+V3((.25*math.cos(a)*l,.25*math.sin(a)*l,l*.65)),o+V3((.62*math.cos(a)*l,.62*math.sin(a)*l,l))],(-math.sin(a),math.cos(a),0),[.22*l,.34*l,.12*l],"bough",[V3((math.cos(a)*.5,math.sin(a)*.5,.8))]*3,[(.09,.13,.05),(.12,.17,.06),(.15,.20,.07)])
+    me = s.done(h*.030,0,0,.010); d = WEBP[me]; d["kind"] = "redwood"; d["tv"],d["tf"] = tv,tf
+    for k,q3 in (("lo",lo),("far",far)): d[k] = dict(p=q3.p,n=q3.n,c=q3.c,u=q3.u,q=q3.q)
+    return me
 
 # ------------------------------------------------------------------ branching trees: limbs that fork and wander, leaves in clumps at the ends
 def broadleaf(name, mat, seed, h, spread, r0, cell, tint, size, per=9, stems=1, first=.28, up=.45, bark=(.25,.22,.19), depth=4, wob=.35, lichen=0, squash=.62):
@@ -114,20 +130,20 @@ MEADOW = [tuft("meadow gold",GOLD,40+i,"gold",12,.62,.52,.46,((.42,.36,.17),(.58
 LOWGRASS = [tuft("short grass",REED,60+i,"green",9,.5,.20,.34,((.13,.19,.055),(.22,.26,.09)),34) for i in range(3)]
 LUPINE = tuft("lupine",LUPM,70,"lupine",9,.42,.56,.26,((.9,.9,.9),(1,1,1)),40,.25); IRIS = tuft("douglas iris",IRISM,71,"iris",8,.26,.44,.26,((.9,.9,.9),(1,1,1)),34,.4)
 POP = tuft("poppies",POPPY,72,"poppy",11,.40,.34,.26,((.9,.9,.9),(1,1,1)),40,.35)
-SAGEB = dome("coyote brush",SAGE,80,.85,.95,85,"small",((.145,.195,.085),(.22,.27,.12)),.15); COYOTE = dome("coyote brush",SAGE,81,1.05,1.15,105,"small",((.125,.175,.07),(.20,.245,.10)),.16)
-MANZB = dome("manzanita",MANZ,82,.95,1.20,95,"small",((.13,.19,.085),(.20,.26,.12)),.15,None,(.30,.085,.045)); TOYON = dome("toyon",MANZ,83,1.05,1.7,120,"laurel",((.10,.17,.05),(.17,.23,.075)),.19)
+SAGEB = dome("coyote brush",SAGE,80,.85,.95,85,"small",((.110,.150,.068),(.175,.215,.095)),.15); COYOTE = dome("coyote brush",SAGE,81,1.05,1.15,105,"small",((.095,.135,.055),(.160,.198,.080)),.16)
+MANZB = dome("manzanita",MANZ,82,.95,1.20,95,"small",((.095,.140,.066),(.155,.205,.095)),.15,None,(.30,.085,.045)); TOYON = dome("toyon",MANZ,83,1.05,1.7,120,"laurel",((.070,.125,.038),(.130,.180,.056)),.19)
 CEAN = dome("ceanothus",CEANM,84,1.05,1.25,120,"small",((.085,.135,.05),(.13,.18,.07)),.15,("ceanothus",.42)); SHRUB = [SAGEB,MANZB,COYOTE]
 SORREL = [carpet("sorrel",SORRELM,90+i,"sorrel",22,.55,((.095,.175,.055),(.150,.240,.080))) for i in range(3)]
 MAP = [broadleaf("japanese maple",MAPLE,100+i,3.1,1.25,.085,"maple",((.42,.055,.025),(.60,.13,.035)),.20,7,1,.22,.35,(.20,.15,.12),3,.42,0,.28) for i in range(3)]
-OAKS = [broadleaf("live oak",OAK,110+i,h,1.35,r,"oak",((.115,.150,.055),(.180,.205,.080)),.30,8,1,.27,.30,(.23,.205,.175),4,.46,46) for i,(h,r) in enumerate(((5.6,.26),(7.2,.36)))]
-MADRONE = [broadleaf("madrone",MANZ,120+i,h,1.05,.17,"laurel",((.13,.20,.06),(.22,.28,.09)),.32,7,1+i%2,.34,.62,(.48,.165,.075),4,.36) for i,h in enumerate((7.5,8.8))]
-LAURELS = [broadleaf("bay laurel",OAK,130+i,h,.80,.15,"laurel",((.11,.185,.05),(.185,.255,.075)),.33,8,3,.32,.95,(.21,.18,.15),4,.28) for i,h in enumerate((8.5,10.5))]
-KINDS = [redwood(h,200+i) for i,h in enumerate((25,30,35,41,48))]
+OAKS = [broadleaf("live oak",OAK,110+i,h,1.35,r,"oak",((.066,.094,.036),(.128,.150,.060)),.27,10,1,.27,.30,(.23,.205,.175),4,.46,46) for i,(h,r) in enumerate(((5.6,.26),(7.2,.36)))]
+MADRONE = [broadleaf("madrone",MANZ,120+i,h,1.05,.17,"laurel",((.085,.140,.045),(.165,.215,.070)),.29,9,1+i%2,.34,.62,(.48,.165,.075),4,.36) for i,h in enumerate((7.5,8.8))]
+LAURELS = [broadleaf("bay laurel",OAK,130+i,h,.80,.15,"laurel",((.070,.125,.038),(.135,.190,.058)),.30,10,3,.32,.95,(.21,.18,.15),4,.28) for i,h in enumerate((8.5,10.5))]
+KINDS = [redwood(h,200+i,f,b,t,w) for i,(h,f,b,t,w) in enumerate(((25,1.15,.16,0,.8),(30,1.0,.24,.80,1.1),(35,.95,.30,0,1.3),(41,.85,.38,.86,1.5),(48,.85,.34,0,1.2)))]
 def figplant(me):                                        # indoor plants made of real leaf shapes
     vs = [v.co.copy() for v in me.vertices]; me.calc_loop_triangles(); nn = [v.normal.copy() for v in me.vertices]; out = dict(p=[],n=[],c=[],u=[],q=[],trunk=0,reach=0,sway=.003,h=max(v.z for v in vs),lo=None); r_ = random.Random(3)
     for p in me.polygons:
-        k = len(out["p"]); br = me.materials[p.material_index] in (BARK,GREY); c = (.16,.10,.06) if br else mul((.060,.125,.035),r_.uniform(.75,1.35))
-        for i in p.vertices: out["p"].append(tuple(vs[i])); out["n"].append(tuple(nn[i])); out["c"].append(c); out["u"].append((-1.,-1.) if br else (-3.,-3.))
+        k = len(out["p"]); br = me.materials[p.material_index] in (BARK,GREY); cs = kit.FIGC.get(me.name)
+        for i in p.vertices: out["p"].append(tuple(vs[i])); out["n"].append(tuple(nn[i])); out["c"].append(cs[i]); out["u"].append((-1.,-1.) if br else (-3.,-3.))
         out["q"].append(tuple(range(k,k+len(p.vertices))))
     WEBP[me] = out
 random.seed(23); FIG_ = [fig(q) for q in (2.0,2.3)]; [figplant(m) for m in FIG_]

@@ -5,6 +5,7 @@ for f in sorted(os.listdir(data)):
     if f == "valley.jpg": continue
     if f.endswith((".jpg",".png",".gz")): parts.append(f'<script type="text/plain" id="a-{f}">{base64.b64encode(open(os.path.join(data,f),"rb").read()).decode()}</script>')
     elif f == "house.json": parts.append(f'<script type="text/plain" id="a-{f}">{rd(data,f)}</script>')
+for f in sorted(os.listdir(os.path.join(here,"beasts"))): parts.append(f'<script type="text/plain" id="a-{f}">{base64.b64encode(open(os.path.join(here,"beasts",f),"rb").read()).decode()}</script>')   # the cat and the dog
 for v in ("valley.jpg","valley-dusk.jpg"): parts.append(f'<script type="text/plain" id="a-{v}">{base64.b64encode(open(os.path.join(here,v),"rb").read()).decode()}</script>')   # the view, a smaller copy of valley-360.exr
 parts.append(f'<script type="text/plain" id="a-details.jpg">{base64.b64encode(open(os.path.join(here,"..","pictures","details.jpg"),"rb").read()).decode()}</script>'); names = [f[:-4] for f in sorted(os.listdir(os.path.join(here,"..","pictures"))) if f.endswith(".jpg") and f != "details.jpg"]; tmp = tempfile.mkdtemp()
 for n in names:                                          # paintings and photographs, sized for the wall

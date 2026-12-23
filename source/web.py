@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); args = sys.argv[sys.argv.inde
 say = lambda *a: print("OK", round(time.time()-T0), "s", *a, flush=True)
 src = open(os.path.join(HERE,"house.py")).read().split("# ================= cameras")[0]; __file__ = os.path.join(HERE,"house.py"); exec(compile(src,"house.py","exec")); say("house built")
 E = lambda a,dt: np.asarray(a,dtype=dt)
+TITLED = set(TITLES.values())
 # ---------------- sort everything: plants (shared shapes), see-through or glowing pieces, and solid surfaces
 KIND = {GLASS:"glass",POOL:"pool",LAKE:"lake",TUBW:"tub",STREAMW:"stream",FALL:"fall",SHEET:"fall",FIRE:"fire",BULB:"bulb",MIRROR:"mirror",EMBER:"ember",GASF:"gas"}
 KIND.update({m:"neon" for m in GLOWS}); PLANTS = ("tree ","plant ","fig","boulder"); TRAINS = {f"train{k}":(5.6+.35*k,1.6,(TRAIN[0]["z"] if TRAIN else 0)) for k in range(4)}      # the train is made at the origin, so it is lit in the middle of the room
@@ -23,7 +24,7 @@ for o in solid:
         m = ms[min(f.material_index,len(ms)-1)] or PLASTER
         if m not in midx: midx[m] = len(mats); mats.append(m)
         ar = f.calc_area()
-        if ar > 1e-8: faces.append(([v.index+nv for v in f.verts], midx[m], f.smooth, ar, tuple(f.normal), o.name, [tuple(l[art_].uv) for l in f.loops] if art_ and m in (DECAL,DECALG) else None))
+        if ar > 1e-8: faces.append(([v.index+nv for v in f.verts], midx[m], f.smooth, ar, tuple(f.normal), o.name, [tuple(l[art_].uv) for l in f.loops] if art_ and (m in (DECAL,DECALG) or m in TITLED) else None))
     nv += len(b.verts); b.free()
 V = E(V,np.float64); say("faces",len(faces),"materials",len(mats))
 spec = [f for f in faces if mats[f[1]] in KIND]; stat = [f for f in faces if mats[f[1]] not in KIND]
@@ -131,7 +132,7 @@ if PATCH:
 for o,S,k,ids in bakes:
     a = bake(o,S,((96 if NIGHT else 160) if PHONE else 24 if QUICK else 112 if NIGHT else 208)*(1 if (QUICK and not PHONE) or sheets[k][0] == "L" else 3),f"b{k}"); say("sheet",k,"mean",float(a[a>=0].mean()),"empty",float((a[:,:,0]<0).mean())); a = fill(a); a = clean(a,ids) if sheets[k][0] == 'L' else a; smooth_corners(a,ids); say('cleaned'); nm_ = "night" if NIGHT else "light"; save(ENC(a),f"{nm_}-{k}.png" if sheets[k][0]=="S" else f"{nm_}-{k}.jpg",84 if NIGHT else 93,fmt='PNG' if sheets[k][0]=="S" else 'JPEG')
 # ---------------- colour tiles for each patterned material, seen flat (H) and upright (V)
-TILE = {STONE:4,PAVE:4,WOOD:4,DECK:4,FLOOR:4,SOFFIT:4,GROUND:14,DRIVE:6,GRAVEL:2,BRICKM:2.15,BRICKV:2.15}; tiles = {}; patterned = [m for m in mats+[GROUND,BOULDER,BARK] if m in shaderless+[GROUND,BOULDER,BARK] and m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].is_linked and m not in CANVASES and m not in (DECAL,DECALG)]
+TILE = {STONE:4,PAVE:4,WOOD:4,DECK:4,FLOOR:4,SOFFIT:4,GROUND:14,DRIVE:6,GARF:4,GRAVEL:2,BRICKM:2.15,BRICKV:2.15}; tiles = {}; patterned = [m for m in mats+[GROUND,BOULDER,BARK] if m in shaderless+[GROUND,BOULDER,BARK] and m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].is_linked and m not in CANVASES and m not in (DECAL,DECALG)]
 if PART == "tiles": [bpy.data.objects.remove(o) for o in list(sc.collection.all_objects)]
 sc.render.bake.use_pass_direct = sc.render.bake.use_pass_indirect = False; sc.render.bake.use_pass_color = True
 for m in dict.fromkeys(patterned):
@@ -173,17 +174,17 @@ def emit(name, fs, light=None, **extra):
     if art: d_["auv"] = put_((np.clip(np.concatenate(art),0,1)*65535).round().astype(np.uint16))
     meta["meshes"].append(d_)
 groups = {}
-GLOSS = {**{m:8 for m in CANVASES},GILT:.8,GILTD:.8,BSTEEL:.8,COPPER:.8,GREENG:.7,OILG:.7,ENAMEL:.4,plainc:.5,clay2:.3,OCHREG:.5,LEATHER:.25,SHADE:9,FLOOR:.4,QUARTZ:.7,PAVE:.12,SCREEN:1,BLACK:.5,STEEL:.8,BRASS:.8,CAR:1,CAR2:1,WALNUT:.25,WHITE:.6,VINYL:.8,OAKW:.25,TEAK:.2,ROOF:.3,DECK:.1,CHROME:.8,BAKE:.7,IVORY:.3,CGLASS:.8,CARG:1,CARS_:1,SEAFOAM:.6,TOMATO:.6,BUTTER:.6,ROBIN:.6,MAHOG:.5,SPRUCE:.4,MAPLEW:.3,ROSEW:.4,REDL:.6,LENS:.6,BARK:7,SOUP:.5}
-SOLIDWOOD = tuple(SOLIDWOOD)+tuple(m for m in (MAHOG,SPRUCE,MAPLEW,ROSEW) if m in tiles); meta["only"] = {tiles[m][0]:v for m,v in ((BRICKM,"V"),(BRICKV,"H"),(BARK,"V")) if m in tiles}; ART = {DECAL:1,DECALG:2}
+GLOSS = {**{m:8 for m in CANVASES},GILT:.8,GILTD:.8,BSTEEL:.8,COPPER:.8,GREENG:.7,OILG:.7,ENAMEL:.4,plainc:.5,clay2:.3,OCHREG:.5,LEATHER:.25,SHADE:9,FLOOR:.4,GARF:.45,CREAMG:.6,POOLISH:1,COFFEE:.8,APPLE:.5,QUARTZ:.7,PAVE:.12,SCREEN:1,BLACK:.5,STEEL:.8,BRASS:.8,CAR:1,CAR2:1,WALNUT:.25,WHITE:.6,VINYL:.8,OAKW:.25,TEAK:.2,ROOF:.3,DECK:.1,CHROME:.8,BAKE:.7,IVORY:.3,CGLASS:.8,CARG:1,CARS_:1,SEAFOAM:.6,TOMATO:.6,BUTTER:.6,ROBIN:.6,MAHOG:.5,SPRUCE:.4,MAPLEW:.3,ROSEW:.4,REDL:.6,LENS:.6,BARK:7,SOUP:.5}
+SOLIDWOOD = tuple(SOLIDWOOD)+tuple(m for m in (MAHOG,SPRUCE,MAPLEW,ROSEW) if m in tiles); meta["only"] = {tiles[m][0]:v for m,v in ((BRICKM,"V"),(BRICKV,"H"),(BARK,"V")) if m in tiles}; ART = {DECAL:1,DECALG:2,**{m:3 for m in TITLED}}; SWAY = lambda f: f[5].startswith("curtain")
 def upright(f):                                      # does the grain run across the picture's own direction?
     q = V[f[0]]; e = np.roll(q,-1,0)-q; d_ = np.abs(e[np.argmax((e**2).sum(1))]); return bool(d_[1] > d_[0] if abs(f[4][2]) > .6 else d_[2] > max(d_[0],d_[1]))
-for i,f in enumerate([] if HELP else stat): m = mats[f[1]]; groups.setdefault((tiles[m][0] if m in tiles else "", place[i][0], GLOSS.get(m,0), m in SOLIDWOOD and upright(f), list(CANVASES).index(m) if m in CANVASES else -1, not f[2], ART.get(m,0), MOVES.get(f[5],"")),[]).append((f,i))
-for (t_,sh,gl,up_,pc_,fl_,ar_,mv_),fs in groups.items(): emit("solid",fs,tile=t_,sheet=sh,gloss=gl,turn=up_ or gl == 7,pic=pc_,flat=fl_,art=ar_,move=mv_)
+for i,f in enumerate([] if HELP else stat): m = mats[f[1]]; groups.setdefault((tiles[m][0] if m in tiles else "", place[i][0], GLOSS.get(m,0), m in SOLIDWOOD and upright(f), list(CANVASES).index(m) if m in CANVASES else -1, not f[2], ART.get(m,0), MOVES.get(f[5],""),SWAY(f)),[]).append((f,i))
+for (t_,sh,gl,up_,pc_,fl_,ar_,mv_,sw_),fs in groups.items(): emit("solid",fs,tile=t_,sheet=sh,gloss=gl,turn=up_ or gl == 7,pic=pc_,flat=fl_,art=ar_,move=mv_,sway=sw_)
 sg = {}
 for f in ([] if HELP else spec): sg.setdefault((KIND[mats[f[1]]],MOVES.get(f[5],"")),[]).append((f,None))
 for (k,mv_),fs in sg.items():
     if k != "fire": emit(k,fs,move=mv_)                       # the page draws its own flames
-meta["hill"] = dict(x0=X0,x1=X1,y0=Y0,y1=Y1,nx=nx,ny=ny,h=put_(HV[:,2].astype(np.float32)),tile=tiles[GROUND][0],zone=put_((np.clip(E(ZONES,np.float64),0,1)*255).round().astype(np.uint8))); meta.update(pivot={**{k:[round(q,4) for q in v] for k,v in PIVOT.items()},**{k:[*v,0] for k,v in TRAINS.items()}},clocks=CLOCKS,train=TRAIN,juke=JUKE,lava=LAVA,candles=CANDLES,bubble=BUBBLE,tank=TANK,curios=rooms.CURIOS); say("shapes",len(blob)//1000000,"MB",len(meta["meshes"]),"groups")
+meta["hill"] = dict(x0=X0,x1=X1,y0=Y0,y1=Y1,nx=nx,ny=ny,h=put_(HV[:,2].astype(np.float32)),tile=tiles[GROUND][0],zone=put_((np.clip(E(ZONES,np.float64),0,1)*255).round().astype(np.uint8))); meta.update(pets=True,sheet5=1,pivot={**{k:[round(q,4) for q in v] for k,v in PIVOT.items()},**{k:[*v,0] for k,v in TRAINS.items()}},clocks=CLOCKS,train=TRAIN,juke=JUKE,lava=LAVA,candles=CANDLES,bubble=BUBBLE,tank=TANK,curios=rooms.CURIOS); say("shapes",len(blob)//1000000,"MB",len(meta["meshes"]),"groups")
 # ---------------- plants: lighter versions plus where each one stands and how much light reaches it
 deps = bpy.context.evaluated_depsgraph_get(); SUN = Vector(DAY).normalized(); rr = random.Random(5); hero = {}
 for o in plants: hero.setdefault(o.data,[]).append(o)
@@ -191,7 +192,7 @@ if PART in ("shapes","glow0","glow1","glow2") and not all(os.path.exists(os.path
     sv = V.tolist(); sf = [[f[0][i] for i in t] for f in faces if mats[f[1]] not in KIND for t in ([tuple(range(len(f[0])))] if len(f[0]) < 5 else tri(f))]; HOUSEB = BVHTree.FromPolygons(sv,sf); hb = len(sv); sv = sv+HV.tolist(); sf = sf+[[hb+i for i in p_.vertices] for p_ in hill.data.polygons]; tv2,tf2 = [],[]
     for o in plants:
         if not o.name.startswith("tree "): continue
-        d = WEBP[o.data]; q = d["lo"] or d; P_ = E(q["p"]+(d["tv"] if "tv" in d else []),float)*(o.scale.x,o.scale.x,o.scale.z); c_,s_ = math.cos(o.rotation_euler.z),math.sin(o.rotation_euler.z); k = len(tv2); n_ = len(q["p"]); tv2 += np.stack([P_[:,0]*c_-P_[:,1]*s_+o.location.x,P_[:,0]*s_+P_[:,1]*c_+o.location.y,P_[:,2]+o.location.z],1).tolist(); tf2 += [[k+i for i in g] for g in q["q"]]+[[k+n_+i for i in g] for g in d.get("tf",[])]
+        d = WEBP[o.data]; q = d.get("far") or d["lo"] or d; P_ = E(q["p"]+(d["tv"] if "tv" in d else []),float)*(o.scale.x,o.scale.x,o.scale.z); c_,s_ = math.cos(o.rotation_euler.z),math.sin(o.rotation_euler.z); k = len(tv2); n_ = len(q["p"]); tv2 += np.stack([P_[:,0]*c_-P_[:,1]*s_+o.location.x,P_[:,0]*s_+P_[:,1]*c_+o.location.y,P_[:,2]+o.location.z],1).tolist(); tf2 += [[k+i for i in g] for g in q["q"]]+[[k+n_+i for i in g] for g in d.get("tf",[])]
     TREESB = BVHTree.FromPolygons(tv2,tf2); GROUNDB = BVHTree.FromPolygons(sv,sf); say("shade ready",len(sf),len(tf2))
 def lit(o):
     w_h = WEBP[o.data]["h"] if o.data in WEBP else .7; top_ = (w_h*(.40 if o.name.startswith("tree redwood") else .75))*o.scale.z; s = a = 0
@@ -238,7 +239,7 @@ if PART != "walk":
 for me,os_ in ({} if HELP else hero).items():
     nm = me.name.split(".")[0]; inst = [(*o.location,o.rotation_euler.z,o.scale.x,o.scale.z,*glow_[o]) for o in os_]
     if me in WEBP:
-        d = WEBP[me]; far = d["lo"] or (thin(d,4,1.75) if nm.startswith("tree ") else None); out = dict(hi=cards_(d),lo=cards_(far) if far else None,sway=d["sway"],reach=d["reach"],height=d["h"])
+        d = WEBP[me]; far = d["lo"] or (thin(d,4,1.75) if nm.startswith("tree ") else None); out = dict(hi=cards_(d),lo=cards_(far) if far else None,far=cards_(d["far"]) if d.get("far") else None,sway=d["sway"],reach=d["reach"],height=d["h"])
         if "tv" in d: q_ = E(d["tf"],np.uint32); out.update(trunk=put_(E(d["tv"],np.float32)),tidx=put_(q_[:,[0,1,2,0,2,3]].ravel()))
     else:
         vs = E([v.co[:] for v in me.vertices],np.float32); b = bmesh.new(); bmesh.ops.create_icosphere(b,subdivisions=4 if PHONE else 5,radius=1); kd = BVHTree.FromPolygons(vs.tolist(),[p_.vertices[:] for p_ in me.polygons]); pp = []
@@ -252,6 +253,7 @@ for f in faces:
     kd_ = KIND.get(mats[f[1]],"s")
     if kd_ in ("fall","fire","bulb","gas") or f[5].startswith(("rug","net")) or f[5] in MOVES or mats[f[1]] in (DECAL,DECALG): continue
     for t in tri(f): tf.append([f[0][i] for i in t]); tk.append(kd_)
+for x0_,x1_,y0_,y1_,z_ in rooms.BLOCKS: k_b = len(tv_); tv_ += [[a,b,c] for c in (z_-.05,z_+1.1) for a,b in ((x0_,y0_),(x1_,y0_),(x1_,y1_),(x0_,y1_))]; tf += [[k_b+i for i in t] for q in HEX for t in ((q[0],q[1],q[2]),(q[0],q[2],q[3]))]; tk += ["s"]*12
 base = len(tv_); tv_ += HV.tolist()
 for p_ in hill.data.polygons: q = p_.vertices; tf += [[base+q[0],base+q[1],base+q[2]],[base+q[0],base+q[2],base+q[3]]]; tk += ["s","s"]
 trees_ = [(o.location.x,o.location.y,o.location.z,WEBP[o.data]["trunk"]*o.scale.x) for o in plants if o.data in WEBP and WEBP[o.data]["trunk"]]+[(o.location.x,o.location.y,o.location.z,.75*o.scale.x) for o in plants if o.name.startswith("boulder") and o.scale.x > .45]

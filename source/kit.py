@@ -130,9 +130,10 @@ t.set(Base_Color=t.mix(col, (.27,.155,.075), t.ramp(lit,[(.60,(0,0,0)),(.72,(.75
 t = NT("boulder"); a = t.noise(t.pos(), 1.7, 9, .5); f_ = t.noise(t.pos(), 11, 9); g = t.n("NewGeometry"); sp = t.n("SeparateXYZ"); t.l(g.outputs["Normal"], sp.inputs[0]); col = t.ramp(t.math("ADD",t.math("MULTIPLY",a,.6),t.math("MULTIPLY",f_,.4)), [(.3,(.055,.048,.040)),(.5,(.135,.120,.100)),(.7,(.235,.212,.178))]); moss = t.ramp(t.math("ADD",t.math("MULTIPLY",sp.outputs[2],.5),t.math("MULTIPLY",a,.62)), [(.62,(0,0,0)),(.80,(.85,.85,.85))]); t.set(Base_Color=t.mix(col,(.045,.075,.018),moss), Roughness=.93); t.bump(t.math("ADD",a,t.math("MULTIPLY",f_,.6)), .8, .05); BOULDER = done(t,(.30,.27,.23))
 t = NT("redwood bark"); a = t.noise(t.pos(9,9,.55), 1, 8, .7); t.set(Base_Color=t.ramp(a,[(.32,(.035,.014,.008)),(.52,(.145,.062,.032)),(.72,(.255,.125,.07))]), Roughness=.97); t.bump(a,1,.12); BARK = done(t,(.19,.08,.04))
 NEEDLE = leafmat("redwood foliage", (.024,.052,.015), (.066,.112,.028), .3); FERNM = leafmat("fern", (.03,.085,.014), (.085,.165,.03)); SAGE = leafmat("sage", (.16,.20,.125), (.30,.34,.22), .2); MANZ = leafmat("manzanita", (.045,.085,.025), (.12,.16,.05), .2); GOLD = leafmat("golden grass", (.36,.25,.085), (.60,.46,.20)); REED = leafmat("reeds", (.075,.100,.030), (.165,.185,.070)); MAPLE = leafmat("maple leaves", (.29,.035,.012), (.56,.15,.03), .45); OAK = leafmat("oak leaves", (.035,.060,.014), (.095,.125,.034), .25); POPPY = leafmat("poppies", (.85,.24,.008), (.98,.42,.02), .4); LILY = leafmat("lily pads", (.045,.10,.02), (.09,.17,.04), .1); MOSSR = leafmat("sedum", (.05,.09,.02), (.13,.16,.05), .1)
+t = NT("garage concrete"); a = t.noise(t.pos(), .9, 6, .5); f_ = t.noise(t.pos(), 9, 8); t.set(Base_Color=t.ramp(t.math("ADD",t.math("MULTIPLY",a,.65),t.math("MULTIPLY",f_,.35)),[(.34,(.215,.200,.180)),(.50,(.285,.270,.245)),(.68,(.350,.332,.302))]), Roughness=.35); GARF = done(t,(.28,.265,.24))
 FERN = MOSSR; CAR = plain("car paint", (.025,.055,.075), .22, .5, 1); CAR2 = plain("car paint cream", (.55,.50,.40), .25, .1, 1)
 t = NT("flame"); lw = t.noise(t.pos(), 7, 2); em = t.ramp(lw,[(.35,(1,.16,.012)),(.6,(1,.48,.08))]); t.set(Base_Color=(0,0,0), Emission_Color=em, Emission_Strength=9); FIRE = done(t,(1,.4,.08)); BULB = plain("warm bulb", (1,.72,.42), .5, 0, 0, 7); SHADE = fabric("lamp shade", (.82,.74,.60)); SHADE.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1,.68,.36,1); SHADE.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = .7
-SPINES = [plain("spine",c,.6) for c in ((.33,.05,.03),(.05,.11,.15),(.45,.30,.09),(.08,.13,.06),(.62,.55,.43),(.03,.03,.035),(.42,.16,.05),(.17,.07,.10),(.30,.34,.33),(.72,.68,.60))]; BOOKS = SPINES
+PAGES = plain("book pages",(.66,.58,.44),.9); SPINES = [plain("spine",c,.6) for c in ((.33,.05,.03),(.05,.11,.15),(.45,.30,.09),(.08,.13,.06),(.62,.55,.43),(.03,.03,.035),(.42,.16,.05),(.17,.07,.10),(.30,.34,.33),(.72,.68,.60))]; BOOKS = SPINES
 VINYL = plain("vinyl record", (.008,.008,.009), .2, 0, .5); TEXT = plain("label", (.01,.01,.01), 1); FIG = PLASTER; RUG = JUTE
 
 # ------------------------------------------------------------------ simple shapes in world space
@@ -408,13 +409,21 @@ def vanity(x,y,z,ang,w,basins=1,d=.55):
     for i in range(basins): c = (i-(basins-1)/2)*w/basins; basin(p,c,0,.85); p.tube((c,-d/2+.08,.85),(c,-d/2+.08,1.14),.012,BRASS); p.tube((c,-d/2+.08,1.14),(c,-.02,1.12),.010,BRASS); p.box(c-.36,c+.36,-d/2-.0,-d/2+.03,1.15,2.0,WALNUT); p.box(c-.33,c+.33,-d/2+.03,-d/2+.033,1.18,1.97,MIRROR)
     p.done(.004)
 # ------------------------------------------------------------------ the music + books theme
+TITLES = {m:plain("spine title",m.diffuse_color[:3],.6) for m in SPINES}; _bk = random.Random(77)      # the walkthrough prints a title on every one of these
+def _title(n=128): k = _bk.randrange(n); c,q = k%4,k//4; return lambda a,b: ((c+.01+a*.98)/4,(q+.03+b*.94)/32)      # a runs down the spine, b across it
+def book(p, u, v, z, w, h, d, m):                        # upright: cloth sides, a titled spine toward the room, paper showing on top
+    p.uv = getattr(p,"uv",{}); f = _title(); k = len(p.f); P = [(a,b,c) for c in (z,z+h) for a,b in ((u,v-d),(u+w,v-d),(u+w,v),(u,v))]+[(u,v-.007,z+h),(u+w,v-.007,z+h)]
+    p.add(P,[(0,4,7,3),(1,2,6,5),(8,9,6,7)],m); p.add([P[i] for i in (4,5,9,8)],[(0,1,2,3)],PAGES); p.uv[len(p.f)] = [f(1,0),f(0,0),f(0,1),f(1,1)]; p.add([P[i] for i in (3,7,6,2)],[(0,1,2,3)],TITLES[m])
+def bookflat(p, u, v, z, w, h, t, m, ang=0):             # lying down: w = spine to edge, h = along the spine
+    c,s = math.cos(math.radians(ang)),math.sin(math.radians(ang)); q = lambda a,b,e: (u+a*c-b*s,v+a*s+b*c,z+e); bx = lambda a0,a1,b0,b1,e0,e1,mm: p.add([q(a,b,e) for e in (e0,e1) for a,b in ((a0,b0),(a1,b0),(a1,b1),(a0,b1))],HEX,mm)
+    bx(-w/2+.004,w/2-.004,-h/2+.004,h/2-.004,.003,t-.003,PAGES); bx(-w/2,w/2,-h/2,h/2,0,.003,m); bx(-w/2,w/2,-h/2,h/2,t-.003,t,m); p.uv = getattr(p,"uv",{}); f = _title(); p.uv[len(p.f)] = [f(1,1),f(1,0),f(0,0),f(0,1)]; p.add([q(-w/2-.0008,b,e) for b,e in ((-h/2,0),(-h/2,t),(h/2,t),(h/2,0))],[(0,1,2,3)],TITLES[m])
 def books(p, u0, u1, v, z, maxh, fill=.92):
     u = u0
     while u < u1-.03:
         if random.random() > fill: u += rnd(.05,.16); continue
         w,h,d = rnd(.016,.045),min(maxh-.02,rnd(.19,.29)),rnd(.14,.19)
         if u+w > u1: break
-        p.box(u,u+w-.001,v-d,v,z,z+h,random.choice(SPINES)); u += w
+        book(p,u,v,z,w-.001,h,d,random.choice(SPINES)); u += w
 def records(p, u0, u1, v, z):                            # sleeves are 12 inches square and thin
     u = u0
     while u < u1-.008: w = rnd(.0045,.010); p.box(u,u+w*.93,v-.315-rnd(0,.008),v-rnd(0,.012),z,z+.315,random.choice(SPINES)); u += w
@@ -507,6 +516,24 @@ def chest(x,y,z,ang,w,h=.72,d=.45,rows=3,legs=.14):      # drawers or a low cabi
     [p.box(sg*(w/2-.06)-.02,sg*(w/2-.06)+.02,q,q+.04,0,legs,WALNUT) for sg in (-1,1) for q in (.03,d-.07)] if legs else None
     p.done(.003)
 CLOTH = None
+_cl = random.Random(31)
+def garment(p, u, v, zr, L, c, r_=_cl):                 # seen from the side on its hanger: sloping shoulders, folds that deepen toward the hem, two sleeves
+    ph,p2 = r_.uniform(0,6),r_.uniform(0,6); wide = r_.uniform(.94,1.04); n = 14; lev = [(0,.040,.011),(.016,.070,.016),(.034,.125,.018),(.070,.198,.019),(.125,.212,.021)]+[(.125+(L-.125)*t,.206+.014*t,.021+.010*t) for t in (.25,.5,.75,.97,1)]
+    pts = []
+    for dz,w,h in lev:
+        t = dz/L
+        for i in range(n): a = 2*math.pi*i/n; b = w*wide*math.copysign(abs(math.cos(a))**.8,math.cos(a)); fo = t*(.0075*math.sin(b*30+ph)+.0045*math.sin(b*67+p2)); pts.append((u+h*(1.0 if dz < L else .8)*math.copysign(abs(math.sin(a))**.7,math.sin(a))+fo,v+b,zr-.055-dz+(.012*math.sin(b*9+ph) if t > .9 else 0)))
+    m = len(lev); p.add(pts,[(j*n+i,(j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n) for j in range(m-1) for i in range(n)]+[tuple((m-1)*n+i for i in range(n))],c,True)
+    for sg in (-1,1):
+        SL = min(.60,L*.86); q = [(.062,.186,.030,.016),(.16,.214,.040,.018),(.34,.222,.036,.017),(SL,.214+r_.uniform(-.008,.012),.030,.015)]; sp = []
+        for j,(dz,b,hw,ht) in enumerate(q): sp += [(u+ht*math.sin(a)*1.05+.006*sg*j/3+.004*math.sin(a*3+ph+j),v+sg*b*wide+hw*math.cos(a),zr-.055-dz) for a in [2*math.pi*i/8 for i in range(8)]]
+        p.add(sp,[(j*8+i,(j+1)*8+i,(j+1)*8+(i+1)%8,j*8+(i+1)%8) for j in range(3) for i in range(8)]+[tuple(24+i for i in range(8))],c,True)
+    p.pipe([(u,v-.0,zr+.012),(u,v+.014,zr+.016),(u,v+.018,zr+.002),(u,v+.004,zr-.018),(u,v,zr-.062)],.0022,STEEL,n=5)
+def folded(p, u0, u1, v0, v1, z0, z1, c, r_=_cl):       # a jumper folded in half: two rounded edges at the front with a crease between
+    h = (z1-z0)/2; ring = [(v0,z0)]
+    for k in range(2): e = v1-r_.uniform(0,.012); ring += [(e-h/2+h/2*math.sin(a),z0+h*k+h/2-h/2*math.cos(a)) for a in [math.pi*i/4 for i in range(5)]]+([(e-h*.75,z0+h)] if k == 0 else [])
+    ring.append((v0,z1)); n = len(ring); st = [(u0,.80),(u0+.012,1),(u0+(u1-u0)*.35,1),(u0+(u1-u0)*.68,1),(u1-.012,1),(u1,.80)]; zc = (z0+z1)/2; ph = r_.uniform(0,6); pts = [(u,v-(1-k)*.02+.004*math.sin(u*14+ph),zc+(z-zc)*k*(1+.10*math.sin(u*9+ph))) for u,k in st for v,z in ring]
+    p.add(pts,[(j*n+i,(j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n) for j in range(len(st)-1) for i in range(n)]+[tuple(range(n)),tuple((len(st)-1)*n+i for i in range(n))[::-1]],c,True)
 def wardrobe(x,y,z,ang,w,h=2.45,d=.56,plan=None):        # open built-in: hanging rails, folded shelves, drawers, a warm light strip
     global CLOTH; CLOTH = CLOTH or [LINEN,CREAM,NAVY,CHAR,RUST,SAGEF,OCHRE,JUTE]
     n = max(1,round(w/.86)); bw = w/n; plan = plan or ["long","fold","double"]; p = Part("wardrobe",x,y,z,ang); p.box(-w/2,w/2,0,.02,0,h,OAKW); [p.box(-w/2+bw*i-.015,-w/2+bw*i+.015,0,d,0,h,WALNUT) for i in range(n+1)]; p.box(-w/2-.015,w/2+.015,0,d+.01,h,h+.04,WALNUT); p.box(-w/2,w/2,0,d,.0,.08,WALNUT); p.box(-w/2,w/2,0,d,h-.36,h-.335,WALNUT); p.box(-w/2+.02,w/2-.02,d-.05,d-.035,h-.372,h-.361,BULB)
@@ -515,7 +542,7 @@ def wardrobe(x,y,z,ang,w,h=2.45,d=.56,plan=None):        # open built-in: hangin
         while u < b-.05:
             if random.random() < .35: c = random.choice(CLOTH)
             if random.random() < .3: L = rnd(lo,hi)
-            t = rnd(.018,.032); p.soft(u-t,u+t,.08,.48,zr-.06-L,zr-.05,c,.35,None,10,6); p.tube((u,.28,zr-.07),(u,.28,zr+.01),.003,STEEL,n=5); u += rnd(.05,.085)
+            t = rnd(.018,.032); garment(p,u,.28,zr,L,c); u += rnd(.05,.085)
     for i in range(n):
         a,b = -w/2+bw*i+.02,-w/2+bw*(i+1)-.02; k = plan[i%len(plan)]
         for q in (a+.02,(a+b)/2): p.soft(q+.02,q+bw/2-.06,.08,.46,h-.33,h-.33+rnd(.16,.26),random.choice((JUTE,LINEN,CHAR)),.25,None,12,6)
@@ -530,7 +557,7 @@ def wardrobe(x,y,z,ang,w,h=2.45,d=.56,plan=None):        # open built-in: hangin
                 c = .75+.42*j; p.box(a,b,0,d-.03,c-.025,c,WALNUT)
                 for q in range(2):
                     u = a+(b-a)*(q+.5)/2; H = c
-                    for _ in range(random.randint(3,5)): t = rnd(.035,.055); p.soft(u-.17,u+.17,.10,.46,H,H+t,random.choice(CLOTH),.22,None,12,6); H += t*.93
+                    for _ in range(random.randint(3,5)): t = rnd(.035,.055); folded(p,u-.16,u+.16,.12,.47,H,H+t*.93,random.choice(CLOTH)); H += t*.93
     p.done(0)
 def bunks(x,y,z,ang,w=4.2,d=.98,cols=((0,1),(2,3))):     # built-in bunks, ship style. x,y = middle of the back wall
     p = Part("bunks",x,y,z,ang); n = len(cols); bw = w/n; H = 2.62; tone = (NAVY,OCHRE,SAGEF,RUST)
@@ -590,13 +617,22 @@ def sorrel():                                            # the clover-like carpe
         a = rnd(0,6.28); r = .62*math.sqrt(rnd(0,1)); x,y,z = r*math.cos(a),r*math.sin(a),rnd(.05,.13)*(1.25-r); q = rnd(0,2.1); w = rnd(.022,.034)
         for k in range(3): t_ = q+k*2.094; b = len(v); c,s = math.cos(t_),math.sin(t_); v += [(x,y,z),(x+w*1.2*c-w*.9*s,y+w*1.2*s+w*.9*c,z-.006),(x+w*1.05*c,y+w*1.05*s,z+.004),(x+w*1.2*c+w*.9*s,y+w*1.2*s-w*.9*c,z-.006)]; f.append((b,b+1,b+2,b+3))
     return proto("sorrel",v,f,[SORRELM])
+FIGC = {}
+def fiddle(v, f, k, c, d, L, w, r_):                     # one leaf: waisted like a violin, folded along the rib, edges rippling, veins paler
+    d = Vector(d).normalized(); s = d.cross(Vector((0,0,1))); s = (s if s.length > .05 else Vector((1,0,0))).normalized(); up = s.cross(d); c = Vector(c); b = len(v); ph = r_.uniform(0,6); sag = r_.uniform(.10,.42); roll = r_.uniform(-.25,.25); s = (s*math.cos(roll)+up*math.sin(roll)).normalized(); up = s.cross(d); tone = r_.uniform(.80,1.25); young = r_.random() < .12
+    out = [(0,.05),(.05,.30),(.12,.50),(.21,.60),(.31,.58),(.41,.62),(.52,.80),(.63,.96),(.73,1.0),(.82,.95),(.90,.78),(.96,.50),(1.0,.10)]; ac = (-1,-.72,-.40,-.10,0,.10,.40,.72,1); n = len(ac)
+    for i,(t_,q) in enumerate(out):
+        m = c+d*L*t_-Vector((0,0,L*sag*t_**2.1))
+        for j,e in enumerate(ac):
+            a_ = abs(e); side_ = t_*L*34+a_*2.1; ridge = .5+.5*math.cos(side_*1.9); lift = .30*a_**1.3+.13*math.sin(t_*15+ph+(1 if e > 0 else 2.6))*a_**2+.030*ridge*(1-a_)*(a_ > .05); v.append(tuple(m+s*w*q*e+up*w*q*lift)); base = (.030,.088,.022) if not young else (.085,.165,.040); vein = (.150,.215,.085); g = .85 if a_ < .05 else .34 if a_ < .15 else .26*ridge**6*(1-a_*.6); k.append(tuple((x*(1-g)+y*g)*tone*(1-.18*a_) for x,y in zip(base,vein)))
+    f += [(b+i*n+j,b+i*n+j+1,b+(i+1)*n+j+1,b+(i+1)*n+j) for i in range(len(out)-1) for j in range(n-1)]
 def fig(h=2.0):                                          # fiddle-leaf fig for indoor pots
-    v,f = [],[]; stems = [[(0,0,-.05),(rnd(-.05,.05),rnd(-.05,.05),h*.35),(rnd(-.16,.16),rnd(-.16,.16),h*k)] for k in (.95,.78,.66)]
+    v,f = [],[]; stems = [[(0,0,-.05),(rnd(-.05,.05),rnd(-.05,.05),h*.35),(rnd(-.16,.16),rnd(-.16,.16),h*k)] for k in (.95,.78,.66)]; r_ = random.Random(int(h*100)); hold = random.getstate()
     for q in stems: limb(v,f,q,.020,.009,6)
-    nb = len(f)
-    for q in stems:
-        for i in range(17): t_ = .38+.62*i/16; c = Vector(q[1]).lerp(Vector(q[2]),max(0,(t_-.38)/.62)); a = i*2.4+rnd(-.3,.3); blade_leaf(v,f,c,(math.cos(a),math.sin(a),rnd(.1,.7)),rnd(.20,.32),rnd(.065,.095))
-    return proto("fig",v,f,[BARK,FIGM],[0]*nb+[1]*(len(f)-nb))
+    nb = len(f); k = [(.16,.105,.065)]*len(v)
+    for q,m in zip(stems,(19,15,12)):
+        for i in range(m): t_ = .34+.66*(i/(m-1))**.85; c = Vector(q[1]).lerp(Vector(q[2]),max(0,(t_-.34)/.66)); a = i*2.4+r_.uniform(-.4,.4); top = i/(m-1); fiddle(v,f,k,c,(math.cos(a),math.sin(a),r_.uniform(.25,.70)+top*1.0),r_.uniform(.27,.38)*(1-.30*top),r_.uniform(.085,.120)*(1-.28*top),r_)
+    random.setstate(hold); [(rnd(-.3,.3),rnd(.1,.7),rnd(.20,.32),rnd(.065,.095),rnd(0,6)) for _ in range(51)]; me = proto("fig",v,f,[BARK,FIGM],[0]*nb+[1]*(len(f)-nb)); FIGC[me.name] = k; return me
 def cascade(a, b, y, z0, z1, m=None, layers=3):          # falling water: thin ragged curtains that belly out as they drop
     m = m or SHEET; n = max(3,int((b-a)/.07)); k = 14; p = Part("cascade",0,0)
     for l in range(layers):

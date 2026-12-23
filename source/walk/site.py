@@ -10,6 +10,7 @@ for kind,data in (("full",full),("phone",phone)):
         if f.startswith(("light-","night-")) or f in ("house.json","house.bin.gz"): shutil.copy(os.path.join(data,f),d)
     for f in sorted(os.listdir(full)):                   # the wood, stone and cloth patterns
         if f[0] == "m" and f.endswith(("H.jpg","V.jpg")): src = os.path.join(full,f); w = wide(src); shrink(src,os.path.join(d,f),max(512,w//2),82) if ph and w > 512 else shutil.copy(src,d)
+    for f in sorted(os.listdir(os.path.join(here,"beasts"))): shutil.copy(os.path.join(here,"beasts",f),d)          # the cat and the dog
     for v in ("valley.jpg","valley-dusk.jpg"): shrink(os.path.join(here,v),os.path.join(d,v),4096,82) if ph else shutil.copy(os.path.join(here,v),d)
     for f in sorted(os.listdir(os.path.join(here,"..","pictures"))):
         if f == "details.jpg": shrink(os.path.join(here,"..","pictures",f),os.path.join(d,f),1536,84) if ph else shutil.copy(os.path.join(here,"..","pictures",f),d)

@@ -2,7 +2,7 @@
 Run: blender -b --factory-startup -P house.py -- OUTDIR [draft] [view-prefix ...]"""
 import bpy, bmesh, sys, os, math, random, time
 bpy.ops.wm.read_factory_settings(use_empty=True)
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *; from nature import *; from details import *; import rooms
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *; from nature import *; from details import *; from pets import *; import rooms
 args = sys.argv[sys.argv.index("--")+1:]; OUT = os.path.abspath(args[0]); DRAFT = "draft" in args; ONLY = [a for a in args[1:] if a != "draft"]
 WEB = bool(os.environ.get('HOUSE_WEB'))          # the walkthrough leaves the doors open
 random.seed(7); G, z2, z3 = -3.4, 3.2, 6.8; c2, top = z3-.3, z3+2.5
@@ -107,7 +107,7 @@ for x,y in ((-18.4,4.6),(-17.7,5.1),(-18.9,3.9),(-18.0,4.0)): cyl("lily pad",x,y
 
 # ================= garage, hobby room and the garden on top =================
 HX=3.75                                                                # wall between hobby room and garage
-box("garage floor",HX,12,-12,-3.9,G-.1,G,DRIVE); box("hobby floor",-3,HX,-12,-3.9,G-.1,G,FLOOR); box("garage roof",-3,12.3,-12,-3.8,-.5,-.02,PLASTER); box("hobby ceiling",-3,HX,-12,-4,-.55,-.5,SOFFIT); box("garden gravel",-3,12.3,-12,-3.8,-.02,.02,GRAVEL)
+box("garage floor",HX,12,-12,-3.9,G-.1,G,GARF); box("hobby floor",-3,HX,-12,-3.9,G-.1,G,FLOOR); box("garage roof",-3,12.3,-12,-3.8,-.5,-.02,PLASTER); box("hobby ceiling",-3,HX,-12,-4,-.55,-.5,SOFFIT); box("garden gravel",-3,12.3,-12,-3.8,-.02,.02,GRAVEL)
 box("garage front",HX+.15,12.4,-12.4,-12,-5,.35,STONE); box("lintel over hobby windows",-3.4,HX+.15,-12.4,-12,-.75,.35,STONE); box("garage front lining",HX+.1,12,-12.02,-11.70,G,-.5,STONE); box("garage left",-3.4,-3,-12.4,-3.9,-5,-.1,STONE)
 box("garage back",-3,-2.35,-4,-3.8,G,-.5,WOOD); box("garage back",.95,1.6,-4,-3.8,G,-.5,WOOD); box("nook head",-2.35,.95,-4,-3.8,-.95,-.5,WOOD); [box("nook frame",a,b,-4.03,-3.77,G,-.91,WALNUT) for a,b in ((-2.39,-2.33),(.93,.99))]; box("nook frame",-2.39,.99,-4.03,-3.77,-.97,-.91,WALNUT); box("garage back B",2.9,12,-4,-3.8,G,-.5,PLASTER); box("hobby partition",HX-.1,HX+.1,-12,-5.3,G,-.5,WOOD); box("hobby partition",HX-.1,HX+.1,-4.4,-3.9,G,-.5,WOOD); box("door to garage",*((HX+.12,HX+1.0,-4.40,-4.32) if WEB else (HX-.04,HX+.04,-5.3,-4.4)),G+.01,-1.2,TEAK); box("over door",HX-.1,HX+.1,-5.3,-4.4,-1.2,-.5,WOOD)
 box("garage side A",12,12.4,-12,-11.2,-5,.35,STONE); box("garage side B",12,12.4,-5.4,-3.8,-5,-.02,STONE); box("garage lintel",12,12.4,-11.2,-5.4,-.8,.35,STONE); box("garage door",12.12,12.22,-11.26,-5.34,G-.02,-.74,WOOD); [box("garage door seal",12.05,12.13,a,b,G,-.76,ROOF) for a,b in ((-11.30,-11.14),(-5.46,-5.30))]
@@ -217,11 +217,11 @@ painting(-5.2,.65,z2+1.96,.96,.575,W_,"lander"); painting(-3.8,.65,z2+2.10,.80,.
 [box("mantel",a,b,.0,1.28,z,z+.09,WALNUT) for a,b,z in ((-3.8,-3.52,z3+1.25),(-5.48,-5.2,z2+1.3),(-3.8,-3.52,z2+1.3))]
 # living: a full wall of books and records with the listening station in the middle
 library(-6.72,7.7,z2,S_,4.1,2.95,.38,2); rug(-8.8,-5.65,1.0,4.9,z2,CREAM,(CHAR,RUST,CHAR),12); sofa(-7.1,4.75,z2,S_,2.7,CREAM,(RUST,NAVY,OCHRE)); table(-7.1,3.0,z2,0,1.25,.68,.36); eames(-8.2,1.35,z2,N_-18,False); eames(-7.05,1.05,z2,N_+6,False); standspeaker(-9.0,7.2,z2,S_-25,1.12); standspeaker(-4.36,7.3,z2,S_+20,1.12); pot(-8.80,6.45,z2,1.35,FIG_[1]); artlamp(-5.5,5.45,z2,0,.25,True)
-p=Part("coffee table things",-7.1,3.0,z2+.36); [p.cyl(a,b,0,.085,.038,c,.042,n=16) for a,b,c in ((.02,.20,clay3),(.12,-.2,plainc))]; p.box(-.50,-.28,.12,.27,0,.018,PAPER); [p.box(-.35+.02*i,-.05+.015*i,-.12,.1,.03*i,.03*i+.028,SPINES[i+1]) for i in range(3)]; p.soft(.18,.38,-.1,.1,0,.12,clay2,.9); p.done(.002)
+coffeetable(-7.1,3.0,z2+.36)
 put(ROCKS[3],-5.80,.55,z2-.06,.74,.72,.6); put(ROCKS[1],-5.35,1.45,z2-.02,.34,.6)          # the hill comes up through the floor to be the hearthstone
 throwover(-7.1,4.75,z2,S_,-.85,OCHRE); woodstack(-5.02,1.62,z2,E_,.0+.55,.5) if False else None
 # dining + kitchen
-rug(-3.0,.8,.95,3.1,z2,JUTE); table(-1.1,2.02,z2,0,2.9,1.0); [chair(-2.2+.74*i,y,z2,q,(CREAM,SAGEF)[i%2]) for i in range(4) for y,q in ((1.28,N_),(2.76,S_))]; [pendant(-2.0+.9*i,2.02,c2,.95,.17) for i in range(3)]; p=Part("table things",-1.1,2.0,z2+.74); p.soft(-.2,.2,-.2,.2,0,.13,clay3,.8); [p.soft(a-.045,a+.045,b-.045,b+.045,.07,.16,(OCHRE,RUST)[i%2],1) for i,(a,b) in enumerate(((-.07,0),(.05,.05),(.03,-.08)))]; p.done(.002)
+rug(-3.0,.8,.95,3.1,z2,JUTE); table(-1.1,2.02,z2,0,2.9,1.0); [chair(-2.2+.74*i,y,z2,q,(CREAM,SAGEF)[i%2]) for i in range(4) for y,q in ((1.28,N_),(2.76,S_))]; [pendant(-2.0+.9*i,2.02,c2,.95,.17) for i in range(3)]; fruitbowl(-1.1,2.0,z2+.74)
 p=Part("island",-1.6,4.95,z2); [p.box(u,v,-.32,.55,.0,q,WALNUT) for u,v,q in ((-1.75,.27,.89),(.27,1.0,.64),(1.0,1.02,.89),(1.62,1.75,.89))]; p.box(.27,1.0,.50,.55,.64,.89,WALNUT); p.box(.27,1.0,-.32,-.12,.64,.89,WALNUT); p.box(1.02,1.62,-.32,.50,0,.89,WALNUT)
 [p.box(u,v,a,b,.89,.94,QUARTZ) for u,v,a,b in ((-1.85,.30,-.70,.65),(.97,1.85,-.70,.65),(.30,.97,-.70,-.06),(.30,.97,.38,.65))]; [p.box(u,v,a,b,c,e,BSTEEL) for u,v,a,b,c,e in ((.285,.985,-.075,.395,.660,.672),(.285,.300,-.075,.395,.672,.895),(.97,.985,-.075,.395,.672,.895),(.30,.97,-.075,-.06,.672,.895),(.30,.97,.38,.395,.672,.895))]; p.cyl(.63,.16,.672,.676,.045,BLACK,n=20)
 q=curve([(.63,.47,.94),(.63,.47,1.22),(.63,.42,1.36),(.63,.30,1.40),(.63,.20,1.34),(.63,.185,1.24)],False,6); p.pipe(q,.0125,BRASS,n=14); p.cyl(.63,.47,.94,.965,.026,BRASS,n=20); p.tube((.66,.47,1.0),(.73,.47,1.03),.007,BRASS); p.cyl(.63,.185,1.21,1.25,.017,BRASS,n=14); p.lathe(.84,.50,.94,[(0,0),(.030,0),(.033,.01),(.033,.13),(.012,.15),(.010,.18),(0,.18)],clay2); p.tube((.84,.50,1.12),(.84,.45,1.125),.004,BRASS)
@@ -336,19 +336,19 @@ for i in range(9): x=-5.6+2.17*i; slope("roof beam",x-.09,x+.09,-4.2,8.3,rz(-4.2
 # bedroom: the bed faces the three windows, books run under the window seat
 rug(.6,5.3,-.45,2.6,z3,CREAM,(RUST,CHAR,CHAR),10); bed(2.9,1.96,z3,S_,2.0,2.1,LINEN,RUST,True)
 p=Part("window seat library",2.9,-1.08,z3); p.box(-2.75,2.75,0,.02,0,.40,WALNUT); p.box(-2.75,2.75,0,.44,.40,.44,WALNUT); [p.box(-2.75+.55*i-.012,-2.75+.55*i+.012,0,.42,0,.40,WALNUT) for i in range(11)]; [(p.box(-2.73+.55*i,-2.22+.55*i,.42,.436,.02,.385,OAKW),p.box(-2.55+.55*i,-2.40+.55*i,.436,.448,.31,.322,BRASS)) for i in range(10)]; p.soft(-2.72,2.72,0,.44,.44,.54,CREAM,.16); p.soft(-2.6,-2.15,.0,.16,.52,.92,OCHRE,.45); p.soft(2.15,2.6,.0,.16,.52,.92,NAVY,.45); p.done(.003)
-for x in (1.45,4.35): p=Part("nightstand",x,2.92,z3); p.box(-.26,.26,-.2,.24,.28,.50,WALNUT); [p.tube((a,b,.28),(a*1.08,b,0),.016,WALNUT,.011) for a in (-.21,.21) for b in (-.15,.18)]; p.box(-.24,-.02,-.12,.05,.50,.53,SPINES[1]); p.box(-.23,-.04,-.11,.04,.53,.555,SPINES[2]); p.done(.004); artlamp(x+.06,2.97,z3+.50,.46,.16)
+for x in (1.45,4.35): p=Part("nightstand",x,2.92,z3); p.box(-.26,.26,-.2,.24,.28,.50,WALNUT); [p.tube((a,b,.28),(a*1.08,b,0),.016,WALNUT,.011) for a in (-.21,.21) for b in (-.15,.18)]; bookflat(p,-0.130,-0.035,0.5,0.22,0.17,0.03,SPINES[1],3); bookflat(p,-0.135,-0.035,0.53,0.19,0.15,0.025,SPINES[2],1); p.done(.004); artlamp(x+.06,2.97,z3+.50,.46,.16)
 chest(.07,1.35,z3,E_,1.9,.78,.45,3); [random.sample(ARTC,4) for _ in range(1)]; painting(.07,1.35,z3+1.62,1.12,.768,E_,"tahoe",5); pot(5.42,.42,z3,1.05,FIG_[0]); [curtain(-.98,a,b,z3+.56,z3+2.75,LINEN,'y') if False else curtain(-.98,a,b,z3+.56,z3+2.75,LINEN) for a,b in ((.02,.42),(5.38,5.78))]; glow(2.9,1.5,z3+2.3,16,.4)
 # study + library
 [random.sample(ARTC,4) for _ in range(1)]; photo(-.07,6.1,z3+1.6,1.5,1.0,W_,"photo-tunnel-view",light=7); pot(-.40,5.12,z3,.85)
 library(-2.825,7.78,z3,S_,2.75,2.45,.5,1); rug(-3.75,-.55,1.6,6.6,z3,JUTE,(RUST,NAVY,CHAR),14); eames(-3.4,5.75,z3,-50,True); floorlamp(-3.95,6.45,z3,-60); woodstack(-3.72,1.72,z3,E_,.6,.55)
 p=Part("desk",-2.15,2.35,z3,S_); p.box(-1.05,1.05,-.42,.42,.71,.76,WALNUT); p.box(-1.0,-.52,-.38,.38,.36,.71,WALNUT); [p.box(-.99,-.53,-.392,-.38,.38+.165*j,.53+.165*j,TEAK) for j in range(2)]; [p.tube((sg*.92,q*.34,.71 if sg>0 else .36),(sg*.99,q*.39,0),.022,WALNUT,.013) for sg in (-1,1) for q in (-1,1)]
-p.box(.42,.72,-.2,.18,.76,.768,PAPER); p.box(.5,.72,.22,.38,.76,.80,SPINES[0]); p.box(.51,.71,.23,.37,.80,.835,SPINES[2]); p.cyl(-.42,-.05,.76,.85,.038,clay3); speaker(p,.92,.30,.76,.26,.16,.17); p.done(.004); lamp(-1.35,2.1,z3+.76,.44,.12) if False else artlamp(-2.92,2.22,z3+.76,.46,.17); chair(-2.15,3.08,z3,S_,LEATHER)
+p.box(.42,.72,-.2,.18,.76,.768,PAPER); bookflat(p,0.610,0.300,0.76,0.22,0.16,0.04,SPINES[0],-4); bookflat(p,0.610,0.300,0.8,0.2,0.14,0.035,SPINES[2],1); p.cyl(-.42,-.05,.76,.85,.038,clay3); speaker(p,.92,.30,.76,.26,.16,.17); p.done(.004); lamp(-1.35,2.1,z3+.76,.44,.12) if False else artlamp(-2.92,2.22,z3+.76,.46,.17); chair(-2.15,3.08,z3,S_,LEATHER)
 # the wall beside the desk: two tall bookcases, a low one between them, and the painting above it
 keep=random.getstate(); random.seed(21); [library(-.07,y,z3,W_,1.0,2.42,0,None,.30) for y in (.74,3.26)]; library(-.07,2.0,z3,W_,1.49,.82,0,None,.30)
 painting(-.07,2.0,z3+1.60,1.14,.758,W_,"yosemite")
-p=Part("low shelf things",-.07,2.0,z3+.82,W_); [p.box(.30+.012*i,.58-.014*i,.06+.01*i,.25,.030*i,.030*i+.028,SPINES[(1,4,2)[i]]) for i in range(3)]; p.soft(-.60,-.46,.08,.22,0,.17,clay3,.85); p.soft(-.42,-.33,.11,.20,0,.09,plainc,.8); p.cyl(.44,.15,.088,.10,.035,BRASS); p.soft(.395,.485,.105,.195,.10,.19,BRASS,1); p.done(.002); random.setstate(keep)
+p=Part("low shelf things",-.07,2.0,z3+.82,W_); [bookflat(p,.44,.155,.030*i,.28-.026*i,.19-.01*i,.028,SPINES[(1,4,2)[i]],(4,-6,3)[i]) for i in range(3)]; p.soft(-.60,-.46,.08,.22,0,.17,clay3,.85); p.soft(-.42,-.33,.11,.20,0,.09,plainc,.8); p.cyl(.44,.15,.088,.10,.035,BRASS); p.soft(.395,.485,.105,.195,.10,.19,BRASS,1); p.done(.002); random.setstate(keep)
 # bath
-tub(8.1,1.25,z3,0,1.9,.92,.62); p=Part("tub filler",8.1,1.25,z3); p.tube((0,.62,0),(0,.62,.95),.016,BRASS); p.tube((0,.62,.95),(0,.35,.92),.013,BRASS); p.box(-.55,-.25,-.5,.5,.63,.655,TEAK); p.box(-.5,-.33,-.1,.12,.655,.68,SPINES[0]); p.done(.004)
+tub(8.1,1.25,z3,0,1.9,.92,.62); p=Part("tub filler",8.1,1.25,z3); p.tube((0,.62,0),(0,.62,.95),.016,BRASS); p.tube((0,.62,.95),(0,.35,.92),.013,BRASS); p.box(-.55,-.25,-.5,.5,.63,.655,TEAK); bookflat(p,-0.415,0.010,0.655,0.17,0.22,0.025,SPINES[0],-4); p.done(.004)
 vanity(6.2,4.1,z3,E_,2.9,2); wx(5.91,8.2,6.78,z3,top,(6.62,)); box("wall",8.13,8.2,6.72,7.8,z3,top,PLASTER); toilet(7.80,7.30,z3,W_); pot(10.0,3.55,z3,1.1); pot(6.3,.55,z3,1.3); stool(9.45,1.5,z3,.42); p=Part("shower head",9.3,7.5,z3,S_); p.tube((0,.0,2.15),(0,.42,2.15),.012,BRASS); p.cyl(0,.42,2.10,2.14,.14,BRASS); p.box(-.9,.9,0,.36,.40,.46,TEAK); p.done(.003); rug(7.2,9.0,1.95,2.75,z3+.012,LINEN)
 p=Part("towel ladder",10.38,5.25,z3,W_); [p.tube((a,.40,0),(a,.04,1.9),.018,TEAK) for a in (-.25,.25)]; [p.tube((-.25,.40-.36*q/1.9,q),(.25,.40-.36*q/1.9,q),.013,TEAK) for q in (.4,.8,1.2,1.6)]; p.box(-.2,.2,.13,.17,.72,1.22,LINEN); p.done(.002)
 # ================= landscape =================
@@ -418,7 +418,7 @@ bg2=nt.nodes.new("ShaderNodeBackground"); nt.links.new(pano.outputs[0],bg2.input
 nt.links.new(lp.outputs["Is Diffuse Ray"],swap.inputs[0]); nt.links.new(bg2.outputs[0],swap.inputs[1]); nt.links.new(bg.outputs[0],swap.inputs[2]); nt.links.new(swap.outputs[0],wo.inputs[0])
 def outlook(k,tint=(1,1,1)): bg2.inputs[1].default_value=k; nt.links.new(pano.outputs[0],bg2.inputs[0])
 outlook(1)
-for x,y,z,e in ((-7,3.5,5.9,14),(-1.2,5.5,5.9,14),(8,5.6,5.9,14),(5.7,8.0,5.9,14),(10.8,7.6,5.9,14),(3.2,9.0,5.9,8),(-2.2,5.2,8.9,16),(8,3.2,8.9,14),(8.6,6.6,8.6,8),(2.0,7.3,8.9,8),(-1,-5.0,-1.2,14),(1.8,-10,-1.1,10),(8,-8,-1,30)): glow(x,y,z,e,.3)
+for x,y,z,e in ((-7,3.5,5.9,14),(-1.2,5.5,5.9,14),(8,5.6,5.9,14),(5.7,8.0,5.9,14),(10.8,7.6,5.9,14),(3.2,9.0,5.9,8),(-2.2,5.2,8.9,16),(8,3.2,8.9,14),(8.6,6.6,8.6,8),(2.0,7.3,8.9,8),(-1,-5.0,-1.2,14),(1.8,-10,-1.1,10)): glow(x,y,z,e,.3)
 LAMPS=LIGHTS
 
 # ================= cameras =================
@@ -442,7 +442,8 @@ sc.view_settings.look='AgX - Medium High Contrast'
 sq=lambda r:(r[1]-r[0])*(r[3]-r[2])*10.7639
 A=[sq(L1)+sq((1.6,4.0,2.0,7.65)),sq(L2)+10*2.5*10.7639,sq(L3)+5.9*1.2*10.7639]; print("AREA sqft L1-L3",[round(a) for a in A],"total",round(sum(A)),"basement rooms",round((6.65*8+4.4*2.1+1.35*5.8+2.05*2.3)*10.7639),"garage",round(8.2*8*10.7639),"redwoods",len(spots))
 want=lambda n: not ONLY or any(n.startswith(q) for q in ONLY)
-if want("01") or "blend" in ONLY: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"redwood-house-v8.blend"))
+if not os.environ.get("HOUSE_WEB"): animals({"queso":(-5.95,3.05,z2,-40),"tabby":(-4.05,3.35,z2,200)})
+if want("01") or "blend" in ONLY: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"redwood-house-v9.blend"))
 def shoot(n):
     t=time.time(); sc.camera=bpy.data.objects[n]; sc.render.filepath=os.path.join(OUT,n+".png"); bpy.ops.render.render(write_still=True); print("OK",n,round(time.time()-t,1),"s",flush=True)
 INSIDE=("07","08","09","10","11","12","15","16","17","18","19","21","22","23","24","25","26","27","28","29","30","32","34","37","39","40","41","42","43","44","46","48","49","50","51","52"); EXPO={"42":2.0,"43":2.0,"44":1.8,"46":1.9,"48":1.9,"49":2.0,"50":1.6,"51":2.2,"52":1.8,"40":1.75,"41":1.5,"32":1.5,"34":1.2,"37":2.4,"39":.9,"30":2.2,"22":2.4,"23":1.7,"24":2.1,"25":2.1,"26":2.0,"27":2.2,"28":2.4,"29":1.9,"07":1.45,"08":1.8,"09":1.6,"10":1.8,"11":2.8,"12":2.3,"15":1.2,"16":2.4,"17":1.9,"18":1.8,"19":1.35,"21":1.9}

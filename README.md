@@ -6,7 +6,7 @@ A three-story redwood and stone house on a California hillside that you can walk
 
 ![The house on its hillside](cover.jpg)
 
-There's a cat, a garden pond with koi, a wine cellar, a wood shop, four guitars you can strum, and 38 small things to find. One of the books in the study isn't a book.
+There's a dog called Queso who fetches, a cat called Nemo who doesn't, a garden pond with koi, a wine cellar, a wood shop, four guitars you can strum, and 44 small things to find. One of the books in the study isn't a book.
 
 ## Getting around
 
@@ -24,10 +24,11 @@ On an iPhone, choose **Share**, then **Add to Home Screen** to open it full scre
 
 ## How it's made
 
-The house is a Python script that Blender runs from top to bottom. The light is worked out once, painted onto every surface, and shown in the page with [three.js](https://threejs.org). The fire, the water, the cat, the birds and all the music are made by code as you walk.
+The house is a Python script that Blender runs from top to bottom. The light is worked out once, painted onto every surface, and shown in the page with [three.js](https://threejs.org). The fire, the water, the birds and all the music are made by code as you walk. Queso and Nemo are sculpted by code too, with bones, fur and minds of their own.
 
 - `source/kit.py` and `source/details.py` make the things: stone, oak, a sofa, a jukebox
 - `source/nature.py` grows the plants and trees
+- `source/queso.py`, `source/tabby.py` and `source/beasts.py` sculpt the dog and the cat, and `source/pets.py` makes their things
 - `source/house.py` builds the house and its hillside, and `source/rooms.py` furnishes it
 - `source/check.py` measures the stairs and walks to every room, and `source/pokes.py` makes sure the hill stays outside
 - `source/web.py` works out the light and the walking map

@@ -1,10 +1,11 @@
 """Version 8: what makes each room its own. Called once from house.py, after the big furniture and before the light. CURIOS lists the things that say or do something in the walkthrough."""
 from details import *
+from pets import *
 import details
 G, z2, z3 = -3.4, 3.2, 6.8; HX = 3.75; c2, top = z3-.3, z3+2.5; FY0, FY1, FH = .12, 1.12, .72; CURIOS = []
 def curio(key, x, y, z, title, text, act="", r=1.7): CURIOS.append(dict(id=key,at=[round(x,3),round(y,3),round(z,3)],title=title,text=text,act=act,r=r))
 def furnish(ground, stepz, road, rz):
-    keep = random.getstate(); random.seed(88); shop(); mudroom(); hobby(); garage(); basement(); living(); kitchen(); kids(); lounge(); study(rz); nook(); suite(); outside(ground,road,stepz); random.setstate(keep)
+    keep = random.getstate(); random.seed(88); shop(); mudroom(); hobby(); garage(); basement(); living(); kitchen(); kids(); lounge(); study(rz); nook(); suite(); outside(ground,road,stepz); pets(); random.setstate(keep)
 # ------------------------------------------------------------------ entry floor
 def shop():
     p = Part("tool wall",-2.95,1.725,.03,S_); toolwall(p,2.7,1.12,2.52,random.Random(5)); p.done(0)
@@ -23,15 +24,20 @@ def mudroom():
     framed(1.565,.35,1.66,E_,.98,.98,"map",WALNUT,None,.04); curio("map",1.6,.35,1.6,"Trail map of Mount Tamalpais","You are here. The red trail ends at the ocean.")
     p = Part("walking sticks",1.80,-2.35,.03); p.lathe(0,0,0,[(0,0),(.11,0),(.12,.45),(.135,.46),(.12,.47),(.105,.03)],COPPER); [p.pipe(curve([(.04*math.cos(a),.04*math.sin(a),.03),(.07*math.cos(a),.07*math.sin(a),.6),(.10*math.cos(a),.10*math.sin(a),1.0+.06*i)],False,3),.012,m,n=8) for i,(a,m) in enumerate(((0,TEAK),(2.2,WALNUT),(4.2,OAKW)))]; p.done(0)
     p = Part("cat bowls",5.95,1.50,.03,S_); [p.lathe(q,.0,0,[(0,0),(.085,0),(.075,.045),(.07,.045),(.066,.012),(0,.010)],m) for q,m in ((-.11,ROBIN),(.11,TOMATO))]; p.cyl(-.11,0,.010,.030,.062,BED if False else LILY if False else GREENG); [p.soft(.11+.03*math.cos(i*2.4)*(i%4)/2-.009,.11+.03*math.cos(i*2.4)*(i%4)/2+.009,.03*math.sin(i*2.4)*(i%4)/2-.009,.03*math.sin(i*2.4)*(i%4)/2+.009,.012,.032,TEAK,1,n=6,k=3) for i in range(16)]; p.done(0)
-    p = Part("chest things",5.15,1.74,.75,S_); p.lathe(.40,.22,0,[(0,0),(.06,0),(.15,.05),(.16,.05),(.07,.0),(0,.008)],clay3); [p.tube((.40+a,.22+b,.02),(.40+a+.05,.22+b+.02,.022),.004,BRASS) for a,b in ((-.02,.0),(.01,-.03))]; p.box(-.18,.14,.12,.30,0,.03,SPINES[1]); p.done(0)
+    p = Part("chest things",5.15,1.74,.75,S_); p.lathe(.40,.22,0,[(0,0),(.06,0),(.15,.05),(.16,.05),(.07,.0),(0,.008)],clay3); [p.tube((.40+a,.22+b,.02),(.40+a+.05,.22+b+.02,.022),.004,BRASS) for a,b in ((-.02,.0),(.01,-.03))]; bookflat(p,-0.020,0.210,0,0.32,0.18,0.03,SPINES[1],3); p.done(0)
     tallclock(3.985,2.62,.03,W_); curio("clock",3.75,2.62,1.7,"Tall clock","It keeps your time. The pendulum is a second long.","",1.5); fairydoor(3.985,5.72,.03,W_,1.7,ROBIN); curio("stairdoor",3.9,5.72,.2,"A very small door","Somebody is home. The light is on.")
     p = Part("rubber mat",4.9,-3.05,.03); p.box(-.55,.55,-.32,.32,.001,.014,JUTE); p.done(0)
+BLOCKS = [(-5.02,-4.38,2.40,3.04,3.2),(-4.99,-4.73,1.40,1.66,3.2),(-6.16,-5.80,1.60,1.96,3.2)]      # beds and baskets nobody should walk through
+def pets():                                              # Queso and Nemo live mostly on the main floor
+    dogbed(-4.70,2.72,z2,math.degrees(-2.75)-90); dogbowls(-3.72,1.60,z2,N_); toys(-4.86,1.53,z2); loose(-5.05,3.62,z2); curio("bowl",-3.72,1.60,z2+.12,"Queso's bowls","Water on the right. Hope on the left.","",1.3)
+    hostchair(-3.00,2.02,z2,E_,1); hostchair(.80,2.02,z2,W_,2); curio("wand",.92,2.02,z2+.80,"Dining chair, formerly nice","Reupholstered by Nemo.","wild",1.5); perch(-3.12,.31,z2); curio("post",-3.42,2.95,z2+.45,"Scratching post","Two years old. Factory new.","",1.3); scratchpost(-3.42,2.95,z2)
+    leash(6.55,-.34,1.74,W_); curio("lead",6.42,-.34,1.35,"Queso's lead","","lead",1.4)
 # ------------------------------------------------------------------ basement
 def hobby():
     jukebox(-2.985,-5.62,G,E_); curio("juke",-2.5,-5.62,G+1.1,"Jukebox, 1952","","juke",1.7); p = Part("lava lamps",-3.0,-8.65,G+.56,E_); lavalamp(p,1.18,.22,0,0); lavalamp(p,-1.18,.22,0,1); p.done(0); glow(-2.75,-9.83,G+.80,1.2,.04); glow(-2.75,-7.47,G+.80,1.2,.04)
     curio("guitars",3.5,-6.9,G+1.4,"The guitar wall","","strum",2.2); p = Part("listen sign",HX-.105,-4.85,G+2.52,W_); p.box(-.36,.36,0,.07,-.12,.12,WALNUT); decal(p,"wood",-.33,.33,.0715,-.10,.10,None,DECALG); p.done(.003)
     p = Part("gold record",HX-.105,-10.72,G+1.72,W_); p.box(-.25,.25,0,.02,-.30,.30,BLACK); hub(p,0,.021,.04,[(0,0),(.155,0),(.155,.004),(.06,.005),(.05,.003),(0,.003)],GILT,40); decal(p,"gold",-.052,.052,.0262,-.012,.092); p.box(-.09,.09,.02,.022,-.25,-.20,BRASS); p.done(.002); curio("gold",3.55,-10.72,G+1.7,"Gold record","For one million plays of the same song in one house.")
-    p = Part("coffee table things",-.65,-8.65,G+.36,90); decaltop(p,"comic",-.42,-.16,-.12,.18,.0015); p.box(.10,.34,-.14,.10,0,.03,SPINES[0]); mug(p,.45,.12,0,BUTTER); p.lathe(-.02,.16,0,[(0,0),(.07,0),(.11,.05),(.105,.05),(.06,.01),(0,.01)],TOMATO); [p.soft(-.02+.05*math.cos(i)-.014,-.02+.05*math.cos(i)+.014,.16+.05*math.sin(i)-.014,.16+.05*math.sin(i)+.014,.02,.05,IVORY,1,n=7,k=3) for i in range(9)]; p.done(0)
+    p = Part("coffee table things",-.65,-8.65,G+.36,90); decaltop(p,"comic",-.42,-.16,-.12,.18,.0015); bookflat(p,0.220,-0.020,0,0.24,0.24,0.03,SPINES[0],-4); mug(p,.45,.12,0,BUTTER); p.lathe(-.02,.16,0,[(0,0),(.07,0),(.11,.05),(.105,.05),(.06,.01),(0,.01)],TOMATO); [p.soft(-.02+.05*math.cos(i)-.014,-.02+.05*math.cos(i)+.014,.16+.05*math.sin(i)-.014,.16+.05*math.sin(i)+.014,.02,.05,IVORY,1,n=7,k=3) for i in range(9)]; p.done(0)
     framed(-2.985,-3.30,G+1.62,E_,.60,.80,"beach",OAKW,None,.02); framed(1.385,-3.30,G+1.62,W_,.60,.80,"tam",OAKW,None,.02)
     p = Part("nook things",-.8,-2.62,G); bear(p,1.35,-.0,.60,.62,TEAK); p.done(0)
 def garage():
@@ -42,14 +48,14 @@ def garage():
     p.box(-2.55,-2.0,.06,.40,1.29,1.62,TOMATO); p.box(-2.55,-2.0,.06,.40,1.62,1.66,IVORY); p.tube((-2.45,.23,1.72),(-2.10,.23,1.72),.012,CHROME); p.box(-1.7,-1.1,.08,.40,1.29,1.52,CARG); p.box(-1.72,-1.08,.06,.42,1.52,1.55,CARG); [p.tube((-.75+.30*i,.10,1.40),(-.75+.30*i,.44,1.40),.10,(SAGEF,NAVY,RUST)[i]) for i in range(3)]; p.lathe(.55,.22,1.29,[(0,0),(.09,0),(.09,.03),(.06,.05),(.075,.09),(.075,.20),(.05,.24),(0,.26)],BRASS); p.box(.95,1.5,.08,.42,1.29,1.60,WALNUT); [p.box(1.75+.17*i,1.87+.17*i,.10,.40,1.29,1.29+.22+.03*(i%3),SPINES[i]) for i in range(5)]
     p.pipe([(-1.9+.2*math.cos(q*.5),.22+.0*q,2.06+.2*math.sin(q*.5)) for q in range(26)],.016,JUTE); [p.box(a,a+.7,.05,.42,1.85,2.02,c) for a,c in ((-2.6,NAVY),(-.8,RUST),(1.7,SAGEF))]; p.done(.002)
     for i,(x,c) in enumerate(((8.95,"plateA"),(8.55,"plateB"),(8.95,"plateB"))): q = Part("old plates",x,-4.005,G+1.95-.22*(i%3),S_); decal(q,c,-.155,.155,.002,-.0775,.0775); q.done(0)
-    p = Part("stepladder",4.95,-11.42,G,N_); [(p.tube((sg*.24,.02,0),(sg*.17,.24,1.75),.022,OAKW),p.tube((sg*.24,.52,0),(sg*.17,.28,1.75),.018,OAKW)) for sg in (-1,1)]; [p.box(-.23+.012*i,.23-.012*i,.03+.036*i,.13+.036*i,.26+.28*i,.285+.28*i,OAKW) for i in range(5)]; p.box(-.19,.19,.18,.34,1.74,1.77,TOMATO); p.done(.002); curio("car",8.3,-8.4,G+1.0,"The coupe","","horn",2.6)
+    p = Part("stepladder",4.95,-11.42,G,N_); [(p.tube((sg*.24,.02,0),(sg*.17,.24,1.75),.022,OAKW),p.tube((sg*.24,.52,0),(sg*.17,.28,1.75),.018,OAKW)) for sg in (-1,1)]; [p.box(-.23+.012*i,.23-.012*i,.03+.036*i,.13+.036*i,.26+.28*i,.285+.28*i,OAKW) for i in range(5)]; p.box(-.19,.19,.18,.34,1.74,1.77,TOMATO); p.done(.002); [pendant(a,-8.0,-.5,.34,.24,CARG,30) for a in (5.35,7.85,10.35)]; q = Part("floor joints",0,0,G); [q.box(a-.004,a+.004,-12,-3.95,.0,.0012,BLACK) for a in (6.55,9.25)]; q.box(HX+.1,12,-8.004,-7.996,.0,.0012,BLACK); q.done(0); curio("car",8.3,-8.4,G+1.0,"The coupe","","horn",2.6)
 def basement():
-    framed(4.92,-2.55,G+1.62,W_,.46,.46,"cat",OAKW,None,.03); curio("portrait",4.85,-2.55,G+1.6,"Portrait of the landlord","Commissioned by the cat."); curio("cellar",5.6,-.75,G+1.0,"An unfinished wall","For the love of brick, best not to ask who is behind it.","",1.5)
+    framed(4.92,-2.55,G+1.62,W_,.46,.46,"cat",OAKW,None,.03); curio("portrait",4.85,-2.55,G+1.6,"Portrait of Nemo","He sat for it. Then he sat on it."); curio("cellar",5.6,-.75,G+1.0,"An unfinished wall","For the love of brick, best not to ask who is behind it.","",1.5)
     p = Part("cellar door",2.83,1.36,G,W_); [p.box(-.46+.153*i,-.312+.153*i,.0,.045,.02,2.08,WALNUT) for i in range(6)]; [p.box(-.45,.30,.045,.053,q,q+.055,IRON) for q in (.35,1.70)]; [p.soft(-.40+.2*i-.012,-.40+.2*i+.012,.050,.062,q+.016,q+.040,IRON,1,n=8,k=3) for q in (.35,1.70) for i in range(4)]; p.pipe([(-.34+.05*math.cos(a*.5236),.075,1.02+.05*math.sin(a*.5236)) for a in range(13)],.008,IRON); p.done(.003)
 # ------------------------------------------------------------------ main floor
 def living():
     mobile(-7.1,2.85,c2,1.0); globe(-8.88,.50,z2); curio("globe",-8.88,.5,z2+.8,"Globe","","spin",1.5); fairydoor(-4.42,1.302,z2,N_,1.9,TOMATO); curio("fairy",-4.42,1.4,z2+.15,"Fairy door","Somebody keeps sweeping the ashes from around it.")
-    p = Part("cat bed",-5.72,2.42,z2); p.lathe(0,0,0,[(0,0),(.29,0),(.34,.05),(.35,.10),(.32,.135),(.27,.11),(.24,.06),(0,.055)],JUTE); p.soft(-.23,.23,-.23,.23,.04,.10,RUST,.95); p.done(0)
+    p = Part("cat bed",-5.98,1.78,z2); p.lathe(0,0,0,[(0,0),(.29,0),(.34,.05),(.35,.10),(.32,.135),(.27,.11),(.24,.06),(0,.055)],JUTE); p.soft(-.23,.23,-.23,.23,.04,.10,RUST,.95); p.done(0)
     p = Part("living mantel",-5.34,.64,z2+1.39,W_); vase(p,.50,.0,0,.24,.07,SEAFOAM,0); vase(p,.36,.03,0,.15,.06,OCHREG,1); candle(p,-.40,.0,0,.16); candle(p,-.50,.02,0,.11); [decal4(p,"posts",(a+.075,.02,.003),(a-.075,.02,.003),(a-.070,-.035,.145),(a+.070,-.035,.145),(i,0,2,1)) for i,a in enumerate((.10,-.10))]; [p.add([(a+.075,.019,.003),(a-.075,.019,.003),(a-.070,-.036,.145),(a+.070,-.036,.145)],[(0,3,2,1)],PAPER) for a in (.10,-.10)]; p.done(0)
     p = Part("dining mantel",-3.66,.64,z2+1.39,E_); shipbottle(p,.0,.0,0); [candle(p,a,.0,0,h,.016) for a,h in ((-.52,.20),(-.44,.14),(.50,.17))]; vase(p,.34,.02,0,.19,.055,ROBIN,2); p.done(0); curio("ship",-3.6,.64,z2+1.45,"Ship in a bottle","The captain says the weather in there never changes.")
     p = Part("dining candles",-1.1,2.0,z2+.74); [candle(p,a,.0,0,h,.013) for a,h in ((-.36,.24),(.36,.24),(.48,.18))]; p.done(0); sunclock(3.86,3.55,z2+2.02,W_,.34); p = Part("music page",-6.72,7.32,z2,S_); p.done(0) if False else None
@@ -59,7 +65,7 @@ def kitchen():
     decal(p,"note",.21,.31,.6915,1.62,1.72); decal(p,"recipe",-.04,.06,.6915,1.28,1.48); p.done(0); curio("fridge",.9,6.95,z2+1.6,"Fridge gallery","Four masterpieces, one shopping list, and Nana's soup.","",1.7)
     p = Part("counter things",-2.22,7.7,z2+.93,S_); p.lathe(1.33,.40,0,[(0,0),(.055,0),(.060,.01),(.060,.13),(.045,.15),(.045,.16)],GLASS); p.cyl(1.33,.40,.006,.095,.052,IVORY); p.cyl(1.33,.40,.16,.175,.048,CORK); decal(p,"starter",1.29,1.37,.4625,.035,.095); p.done(0); curio("soup",-1.85,7.2,z2+1.1,"Nana's soup","Six tomatoes, one onion, lots of basil. Simmer until the windows fog up.","",1.6)
     p = Part("island radio",-3.10,5.20,z2+.94,-20); radio(p,0,0,0,TOMATO,1.05); p.done(0); fairydoor(3.885,8.55,z2+.015,W_,.95,WALNUT); curio("mouse",3.8,8.55,z2+.1,"Mouse door","Pantry staff entrance.","",1.6); framed(3.885,9.55,z2+1.62,W_,.34,.34,"calendar",OAKW,None,0)
-    p = Part("height marks",5.62,5.012,z2,N_); p.box(-.21,.21,0,.014,.30,1.62,MAPLEW); decal(p,"heights",-.20,.20,.0155,.32,1.60); p.done(0); curio("heights",5.62,5.1,z2+1.2,"Growing up","The cat stopped growing. The kids have not.")
+    p = Part("height marks",5.62,5.012,z2,N_); p.box(-.21,.21,0,.014,.30,1.62,MAPLEW); decal(p,"heights",-.20,.20,.0155,.32,1.60); p.done(0); curio("heights",5.62,5.1,z2+1.2,"Growing up","Nemo stopped growing. The kids have not.")
     p = Part("laundry things",8.07,8.8,z2,E_); radio(p,-1.0,.30,.92,BUTTER,.9); framed(8.09,9.62,z2+1.35,E_,.26,.26,"sock",OAKW,None,0); p.done(0); curio("sock",8.2,9.6,z2+1.3,"In memory","The one that got away."); framed(7.30,10.235,z2+1.72,S_,.34,.34,"beach",WALNUT,None,.03)
 def kids():
     trainset(4.17,7.90,.42,4.12,z2+2.60,c2-z2-2.60); curio("train",6.0,2.4,z2+1.6,"The mountain railway","","toot",2.6)
